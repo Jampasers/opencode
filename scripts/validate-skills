@@ -85,12 +85,50 @@ def main():
         if spec['file'] == 'academic-researcher.md':
             check(re.search(r'open[- ]access', text, re.I) is not None, f"agents/{spec['file']}: body harus memuat aturan \"open access\"")
 
+    agent_files = sorted((ROOT / 'agents').glob('*.md'))
+    names = [path.stem for path in agent_files]
+    check(len(names) == len(set(names)), 'agents/: nama agent duplikat')
+    for path in agent_files:
+        text = read_text(path)
+        fm = frontmatter(text)
+        check(fm is not None, f'{path.relative_to(ROOT)}: frontmatter --- tidak ditemukan')
+        if not fm:
+            continue
+        desc = field(fm, 'description') or ''
+        check(js_len(desc) >= 40, f'{path.relative_to(ROOT)}: description minimal 40 char')
+        check(field(fm, 'mode') in ('subagent', 'primary', 'all'), f'{path.relative_to(ROOT)}: mode tidak valid')
+        model = field(fm, 'model')
+        check(model is None or re.match(r'^[^/#]+/[^#]+(?:#[^#]+)?$', model) is not None,
+              f'{path.relative_to(ROOT)}: model harus provider/model-id')
+        for skill in re.findall(r'\bskills?\b.{0,60}?`([a-z0-9][a-z0-9-]+)`', text, re.I):
+            check((ROOT / 'skills' / skill / 'SKILL.md').is_file(),
+                  f'{path.relative_to(ROOT)}: skill `{skill}` tidak ditemukan')
+
+    expected_edit = {
+        'academic-researcher': 'deny', 'academic-reviewer': 'deny', 'academic-writer': 'allow',
+        'assignment-analyst': 'deny', 'academic-tutor': 'deny', 'requirements-analyst': 'deny',
+        'software-architect': 'deny', 'software-engineer': 'allow', 'debugger': 'allow',
+        'code-reviewer': 'deny', 'qa-engineer': 'ask', 'security-auditor': 'deny',
+        'codebase-memory': 'deny', 'codebase-memory-scout': 'deny', 'codebase-memory-auditor': 'deny',
+    }
+    for path in agent_files:
+        text = read_text(path)
+        fm = frontmatter(text)
+        if not fm or path.stem not in expected_edit:
+            continue
+        check(field(fm, 'mode') == 'subagent', f'{path.relative_to(ROOT)}: mode harus "subagent"')
+        effective_edit = field(fm, 'edit')
+        if expected_edit[path.stem] == 'deny' and effective_edit is None:
+            effective_edit = 'deny' if re.search(r'^\s*"\*":\s*deny\s*$', fm, re.M) else None
+        check(effective_edit == expected_edit[path.stem],
+              f'{path.relative_to(ROOT)}: permission edit harus "{expected_edit[path.stem]}"')
+
     if failures:
         print(f'GAGAL ({len(failures)}):', file=sys.stderr)
         for f in failures:
             print(' - ' + f, file=sys.stderr)
         return 1
-    print(f'OK: {len(SKILLS)} skills, {len(AGENTS)} agents valid')
+    print(f'OK: {len(SKILLS)} academic skills, {len(agent_files)} agents valid')
     return 0
 
 

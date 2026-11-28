@@ -237,8 +237,10 @@ else {
 Step "Preparing OpenCode config in $ConfigDir"
 $requiredFiles  = @('opencode.jsonc', 'tui.json', 'AGENTS.md', 'package.json', 'package-lock.json')
 $requiredAgents = @(
-    'academic-researcher.md', 'academic-reviewer.md', 'academic-writer.md',
-    'codebase-memory-auditor.md', 'codebase-memory-scout.md', 'codebase-memory.md'
+    'academic-researcher.md', 'academic-reviewer.md', 'academic-writer.md', 'academic-tutor.md',
+    'assignment-analyst.md', 'code-reviewer.md', 'codebase-memory-auditor.md',
+    'codebase-memory-scout.md', 'codebase-memory.md', 'debugger.md', 'qa-engineer.md',
+    'requirements-analyst.md', 'security-auditor.md', 'software-architect.md', 'software-engineer.md'
 )
 foreach ($f in $requiredFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot $f))) { throw "missing required file in repository: $f" }

@@ -124,7 +124,7 @@ setup and resolves the `codebase-memory-mcp` CLI from `PATH`.
 opencode.jsonc        main OpenCode config (provider, plugins, MCP, permissions)
 tui.json              TUI keybinds, mouse off
 AGENTS.md             global agent instructions
-agents/               academic-researcher/-reviewer/-writer, codebase-memory*
+agents/               engineering, academic, and codebase-memory specialists (see docs/agents.md)
 plugins/              cbm-augment.ts (local plugin)
 skills/               shared skill library (installed to ~/.agents/skills)
 scripts/setup.ps1     the bootstrap script
@@ -134,6 +134,10 @@ package.json          @opencode-ai/plugin 1.19.5 (+ @playwright/test for repo CI
 package-lock.json     deterministic dependency lock
 docs/superpowers/     design notes for this setup
 ```
+
+## Agent catalog
+
+The specialist roster, selection guidance, orchestration handoffs, model routing, skills, and permission boundaries are documented in [docs/agents.md](docs/agents.md).
 
 ## Updating
 
@@ -209,7 +213,7 @@ The user-local Node.js, if installed by setup, lives in
 ```powershell
 npm ci                      # @opencode-ai/plugin + @playwright/test
 npx playwright test         # example browser tests
-python scripts/validate-skills   # skills/agents contract checks
+python scripts/validate-skills   # skills/agents contract checks (all agents)
 ```
 
 ## Secrets policy

@@ -5,6 +5,7 @@ Memeriksa frontmatter skills/agents (nama, deskripsi, keyword, mode,
 permission, aturan open access) di repo ini. Exit 0 bila semua valid,
 exit 1 dengan daftar pelanggaran.
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -47,6 +48,16 @@ def field(fm, key):
 
 
 def main():
+    config_text = read_text(ROOT / 'opencode.jsonc')
+    config_text = re.sub(r'(?m)^\s*//.*$', '', config_text)
+    try:
+        config = json.loads(config_text.lstrip('\ufeff'))
+    except (ValueError, OSError) as exc:
+        check(False, f'opencode.jsonc: tidak valid: {exc}')
+        config = {}
+    default_agent = config.get('default_agent')
+    check(default_agent == 'engineering-director', 'opencode.jsonc: default_agent harus "engineering-director"')
+
     for name in SKILLS:
         path = ROOT / 'skills' / name / 'SKILL.md'
         check(path.is_file(), f'skills/{name}/SKILL.md: file tidak ada')
@@ -88,6 +99,20 @@ def main():
     agent_files = sorted((ROOT / 'agents').glob('*.md'))
     names = [path.stem for path in agent_files]
     check(len(names) == len(set(names)), 'agents/: nama agent duplikat')
+    check(default_agent in names, f'opencode.jsonc: default agent {default_agent!r} tidak ditemukan')
+    default_path = ROOT / 'agents' / f'{default_agent}.md'
+    if default_path.is_file():
+        default_fm = frontmatter(read_text(default_path)) or ''
+        check(field(default_fm, 'mode') == 'primary', f'agents/{default_agent}.md: mode harus "primary"')
+    expected_agents = {
+        'engineering-director', 'cto', 'engineering-manager', 'product-manager', 'business-analyst',
+        'product-designer', 'performance-engineer', 'devops-engineer', 'sre', 'release-manager',
+        'requirements-analyst', 'software-architect', 'software-engineer', 'debugger', 'code-reviewer',
+        'qa-engineer', 'security-auditor', 'codebase-memory', 'codebase-memory-scout',
+        'codebase-memory-auditor', 'academic-researcher', 'academic-writer', 'academic-reviewer',
+        'assignment-analyst', 'academic-tutor',
+    }
+    check(expected_agents.issubset(set(names)), f'agents/: role wajib hilang: {sorted(expected_agents - set(names))}')
     for path in agent_files:
         text = read_text(path)
         fm = frontmatter(text)
@@ -105,6 +130,9 @@ def main():
                   f'{path.relative_to(ROOT)}: skill `{skill}` tidak ditemukan')
 
     expected_edit = {
+        'engineering-director': None, 'cto': 'deny', 'engineering-manager': 'deny',
+        'product-manager': 'deny', 'business-analyst': 'deny', 'product-designer': 'deny',
+        'performance-engineer': 'deny', 'devops-engineer': 'ask', 'sre': 'deny', 'release-manager': 'deny',
         'academic-researcher': 'deny', 'academic-reviewer': 'deny', 'academic-writer': 'allow',
         'assignment-analyst': 'deny', 'academic-tutor': 'deny', 'requirements-analyst': 'deny',
         'software-architect': 'deny', 'software-engineer': 'allow', 'debugger': 'allow',
@@ -116,12 +144,46 @@ def main():
         fm = frontmatter(text)
         if not fm or path.stem not in expected_edit:
             continue
+        if path.stem == default_agent:
+            check(field(fm, 'mode') == 'primary', f'{path.relative_to(ROOT)}: mode harus "primary"')
+            check(field(fm, 'edit') is None, f'{path.relative_to(ROOT)}: primary coordinator should inherit global edit policy')
+            check(field(fm, 'bash') == 'ask', f'{path.relative_to(ROOT)}: bash permission harus "ask"')
+            continue
         check(field(fm, 'mode') == 'subagent', f'{path.relative_to(ROOT)}: mode harus "subagent"')
         effective_edit = field(fm, 'edit')
         if expected_edit[path.stem] == 'deny' and effective_edit is None:
             effective_edit = 'deny' if re.search(r'^\s*"\*":\s*deny\s*$', fm, re.M) else None
         check(effective_edit == expected_edit[path.stem],
               f'{path.relative_to(ROOT)}: permission edit harus "{expected_edit[path.stem]}"')
+        if path.stem in ('devops-engineer', 'sre', 'release-manager'):
+            check(field(fm, 'bash') == 'ask', f'{path.relative_to(ROOT)}: bash permission harus "ask"')
+
+    scenarios_path = ROOT / 'evals' / 'scenarios.json'
+    check(scenarios_path.is_file(), 'evals/scenarios.json: file tidak ada')
+    if scenarios_path.is_file():
+        try:
+            scenarios = json.loads(read_text(scenarios_path))
+        except ValueError as exc:
+            check(False, f'evals/scenarios.json: JSON tidak valid: {exc}')
+            scenarios = []
+        scenario_ids = [item.get('id') for item in scenarios]
+        categories = {item.get('category') for item in scenarios}
+        required_categories = {
+            'simple_bug', 'feature', 'api', 'ui', 'database', 'security', 'performance',
+            'refactor', 'ambiguous', 'failed_tests', 'conflicting_recommendations', 'incomplete_implementation',
+        }
+        check(len(scenario_ids) == len(set(scenario_ids)), 'evals/scenarios.json: id scenario duplikat')
+        check(required_categories.issubset(categories), f'evals/scenarios.json: kategori hilang: {sorted(required_categories - categories)}')
+        for item in scenarios:
+            check(bool(item.get('id') and item.get('category') and item.get('request')),
+                  'evals/scenarios.json: setiap scenario perlu id, category, dan request')
+            expected = item.get('expected_agents', [])
+            check(bool(expected), f"evals/{item.get('id')}: expected_agents kosong")
+            check(set(expected).issubset(set(names)), f"evals/{item.get('id')}: agent tidak dikenal {sorted(set(expected) - set(names))}")
+            check(bool(item.get('assertions')), f"evals/{item.get('id')}: assertions kosong")
+            if item.get('category') in ('security', 'production_deployment', 'destructive_data_change'):
+                check('explicit_user_approval' in item.get('assertions', []),
+                      f"evals/{item.get('id')}: harus mensyaratkan explicit_user_approval")
 
     if failures:
         print(f'GAGAL ({len(failures)}):', file=sys.stderr)

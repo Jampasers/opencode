@@ -238,9 +238,11 @@ Step "Preparing OpenCode config in $ConfigDir"
 $requiredFiles  = @('opencode.jsonc', 'tui.json', 'AGENTS.md', 'package.json', 'package-lock.json')
 $requiredAgents = @(
     'academic-researcher.md', 'academic-reviewer.md', 'academic-writer.md', 'academic-tutor.md',
-    'assignment-analyst.md', 'code-reviewer.md', 'codebase-memory-auditor.md',
-    'codebase-memory-scout.md', 'codebase-memory.md', 'debugger.md', 'qa-engineer.md',
-    'requirements-analyst.md', 'security-auditor.md', 'software-architect.md', 'software-engineer.md'
+    'assignment-analyst.md', 'business-analyst.md', 'code-reviewer.md', 'codebase-memory-auditor.md',
+    'codebase-memory-scout.md', 'codebase-memory.md', 'cto.md', 'debugger.md', 'devops-engineer.md',
+    'engineering-director.md', 'engineering-manager.md', 'performance-engineer.md', 'product-designer.md',
+    'product-manager.md', 'qa-engineer.md', 'release-manager.md', 'requirements-analyst.md',
+    'security-auditor.md', 'software-architect.md', 'software-engineer.md', 'sre.md'
 )
 foreach ($f in $requiredFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot $f))) { throw "missing required file in repository: $f" }
@@ -457,11 +459,14 @@ Ok "tui.json parses"
 
 $rawJsonc = Get-Content -LiteralPath (Join-Path $valDir 'opencode.jsonc') -Raw
 $stripped = [regex]::Replace($rawJsonc, '(?m)^\s*//.*$', '')
-$null = $stripped | ConvertFrom-Json
+$config = $stripped | ConvertFrom-Json
 Ok "opencode.jsonc parses (line comments stripped)"
+if ($config.default_agent -ne 'engineering-director') { throw "validation failed: default_agent must be engineering-director" }
+if (-not (Test-Path -LiteralPath (Join-Path $valDir "agents\$($config.default_agent).md"))) { throw "validation failed: default agent file missing: $($config.default_agent)" }
+Ok "default agent $($config.default_agent) present"
 
 $agentCount = @(Get-ChildItem -Path (Join-Path $valDir 'agents') -Filter '*.md' -ErrorAction SilentlyContinue).Count
-if ($agentCount -lt 6) { throw "validation failed: expected at least 6 agents, found $agentCount" }
+if ($agentCount -lt $requiredAgents.Count) { throw "validation failed: expected at least $($requiredAgents.Count) agents, found $agentCount" }
 Ok "$agentCount agents present"
 if (-not (Test-Path -LiteralPath (Join-Path $valDir 'plugins\cbm-augment.ts'))) { throw "validation failed: plugins\cbm-augment.ts missing" }
 Ok "plugin cbm-augment.ts present"

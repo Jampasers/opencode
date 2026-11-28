@@ -1,58 +1,96 @@
-# Agent Catalog and Routing
+# AI Engineering Organization
 
-This is a portable global OpenCode setup. Use a specialist only when its independent work improves correctness; ordinary scoped changes stay with the primary agent.
+This portable global OpenCode setup uses a small hierarchy with optional specialists. `engineering-director` is the configured primary coordinator; agents are prompts and permissions, not a runtime workflow engine. Routing and approval instructions are model-guided, while config/validator tests check declared contracts—not whether an LLM always obeys them.
 
-## Agents
+## Authority and roles
 
-| Agent | Responsibility | Mode | Editing |
+| Level | Role | Owns | Boundary |
 |---|---|---|---|
-| `requirements-analyst` | Acceptance criteria, constraints, risks, blockers | Subagent | No |
-| `software-architect` | Evidence-based structural options and boundaries | Subagent | No |
-| `software-engineer` | General implementation in the existing stack | Subagent | Yes |
-| `debugger` | Reproduction, root cause, minimal fix | Subagent | Yes |
-| `qa-engineer` | Independent test selection and verification | Subagent | Ask |
-| `code-reviewer` | Independent correctness/security/regression review | Subagent | No |
-| `security-auditor` | Bounded defensive security review | Subagent | No |
-| `codebase-memory` | Default graph-backed verification (Tier 2) | Subagent | No |
-| `codebase-memory-scout` | Fast provisional graph lookup (Tier 1) | Subagent | No |
-| `codebase-memory-auditor` | Bounded-scope graph audit (Tier 3) | Subagent | No |
-| `academic-researcher` | Verifiable open-access literature research | Subagent | No |
-| `assignment-analyst` | Brief/module/rubric interpretation | Subagent | No |
-| `academic-tutor` | Student-level programming, math/statistics, SQL | Subagent | No |
-| `academic-writer` | Draft requested academic sections from supplied evidence | Subagent | Yes |
-| `academic-reviewer` | Independent academic review and rubric assessment | Subagent | No |
+| 0 | User / CEO / Product Owner | Vision, business goals, priorities, final scope, budget, risky/destructive/irreversible actions and production go/no-go | Final authority; agent recommendations are not approval |
+| 1 | `engineering-director` (primary) | Request classification, routing, scope, handoffs, coordination, evidence-based completion report | Does not override the user or ask for the entire team by default |
+| 1 | `product-manager` | Product value, stories, scope, priority, acceptance criteria | No unsupported technical/cost decisions |
+| 1 | `cto` | Technical strategy, technology selection, engineering standards, major technical risk | Does not own product decisions or implement routine tasks |
+| 1 | `engineering-manager` | Task decomposition, owners, dependencies, sequencing and delivery status | Does not alter scope or architecture |
+| 1 | `qa-engineer` | Independent verification strategy and test evidence | Does not claim checks it did not run; edits only when authorized |
+| 1 | `security-auditor` | Bounded defensive security assessment | Read-only; findings are scoped, never a blanket security certification |
+| 2 | `business-analyst`, `requirements-analyst`, `product-designer`, `software-architect`, `performance-engineer`, `devops-engineer`, `sre`, `release-manager` | Narrow specialist analysis and handoffs | Recommend/execute only within assigned scope and permission |
+| 3 | Existing engineers and academic/codebase-memory specialists | Scoped implementation, diagnosis, review, research, tutoring or graph evidence | No independent scope expansion; honor user approvals and role permissions |
 
-All agents inherit the configured default `9router-local/guwehj`; this setup does not claim that particular 9Router aliases are better per task. `opencode models 9router-local` provides the locally available catalog, but listing alone does not verify model quality, cost, or fallback behavior. Select a model explicitly only after checking availability and evaluating it for the role.
+`code-reviewer` is the independent, read-only code review role. Reuse it rather than creating duplicate review agents. `codebase-memory-scout`, `codebase-memory`, and `codebase-memory-auditor` retain Scout/Verify/Auditor tiers. Existing academic roles remain intact.
 
-## Choosing an agent
+All agents inherit `9router-local/guwehj`; there are no per-agent overrides because the available model catalog does not by itself demonstrate relative capability, cost, or fallback behavior. Select explicit model routes only after availability and role evaluation.
 
-- Clarify a multi-part request before coding: `requirements-analyst`.
-- Structural or cross-module decisions: `software-architect`; skip for local edits.
-- Implementation: `software-engineer`, or an existing language/domain skill plus the primary agent.
-- Runtime bug/regression: `debugger`; use `codebase-memory` when graph relationships materially help.
-- Test strategy/execution: `qa-engineer`; independent diff review: `code-reviewer`.
-- Security review: `security-auditor`; remediation is a separate authorized implementation task.
-- University task: `assignment-analyst`, then `academic-researcher` only if external sources are needed, `academic-tutor` for technical exercises, `academic-writer` for requested prose, and `academic-reviewer` for final review.
+## Routing and workflow modes
 
-## Orchestration
+Use only the smallest set that helps the request. The primary agent handles clear small tasks without delegation.
 
-Agents are optional collaborators, not a mandatory pipeline. The parent owns scope, integrates outputs, and avoids concurrent edits to the same files. Subagents return a concise summary, findings, actions, affected files, verification, remaining issues, and recommendations where useful.
+| Request | Typical route |
+|---|---|
+| Question, trivial edit, one-file low-risk change | Primary only; no project ceremony |
+| Bug/regression | `debugger` → relevant engineer if needed → targeted regression verification; add review for broad/sensitive fixes |
+| Clear small feature | relevant engineer → targeted verification |
+| Ambiguous product/requirements | `product-manager` for value/scope; `business-analyst` for workflows/rules; `requirements-analyst` for testable constraints; ask user only for material unresolved decisions |
+| UI/UX change | `product-designer` → frontend/fullstack engineer → responsive/accessibility verification |
+| API/auth/security change | relevant engineer + `security-auditor` where sensitive + QA; independent `code-reviewer` when risk warrants it |
+| Database/schema change | inspect existing schema and database/migration skill → engineer; review reversible migration/data risks → QA; never infer production migration authorization |
+| Cross-module architecture | `cto` for strategy → `software-architect` for design → `engineering-manager` for sequencing → bounded engineers → independent review/QA |
+| Performance investigation | `debugger` if cause unknown → `performance-engineer`; baseline first, optimize only the measured bottleneck, then compare |
+| CI/infrastructure/reliability | `devops-engineer` for build/deploy/config, `sre` for availability/incident/observability; `release-manager` for release readiness |
+| Research | existing researcher or codebase-memory tier → one relevant specialist for synthesis |
+| University task | `assignment-analyst` → existing academic research/tutor/writer/reviewer as needed |
+| Production incident | incident mode: assess/contain safely → preserve evidence → establish root cause → minimal remediation → verify recovery; defer redesign |
 
-- **New application:** requirements (if unclear) → architecture (if boundaries matter) → implementation specialist(s) → QA → security review for sensitive surfaces → code review when risk warrants it.
-- **Bug:** debugger → relevant implementation → regression test/QA → review if broad or sensitive.
-- **Security:** security auditor → authorized remediation → QA → independent security recheck.
-- **Database:** inspect schema/migration skill → architect only for structural decisions → implementation → migration/test verification. Never run destructive production SQL without explicit approval.
-- **Academic:** assignment analyst → research when needed → tutor/writer as appropriate → reviewer.
-- **Automation/infrastructure:** requirements when ambiguous → relevant automation/API/DevOps skills → QA; add security review for credentials, privileges, or external exposure.
+- **Quick Mode:** questions, small edits, local bug fixes. One owner; targeted check.
+- **Standard Mode:** scoped feature/API/UI/database work. Requirements as needed, implementation, risk-based independent review/QA.
+- **Full Team Mode:** new product, cross-component feature, material refactor or architecture. Discovery → product/requirements → architecture → sequencing → implementation → review → QA → delivery, only for relevant domains.
+- **Incident Mode:** prioritize safe containment and restoration; no broad redesign while impact is active.
 
-Do not spawn agents for trivial one-file tasks. Parallelize independent read-only research; serialize edits and integration.
+Do not delegate merely to appear thorough. Parallelize independent read-only research only when beneficial. Serialize work that shares files, interfaces, state, or dependencies. Never assign multiple agents to edit the same files.
 
-## Skills, permissions, and safety
+## Delegation contract and task tracking
 
-Skills are reusable procedural guidance in `skills/`; agents should invoke the narrow relevant skill instead of duplicating it. Existing examples include `tdd-workflow`, `systematic-debugging`, `code-review-workflow`, `security-review`, `database-migrations`, `api-design`, `workers-best-practices`, `academic-research`, `academic-writing`, and `academic-review`.
+Every delegated task should receive only relevant context and contain:
 
-Read-only roles deny edits and commands unless narrowly necessary. Coding roles may edit but must inspect user changes and ask before destructive or irreversible actions. No agent may reveal secrets, deploy to production, modify production databases, or alter Git history without explicit authorization. Research/review roles do not modify application code.
+- Task ID and objective
+- Assigned role and permission boundary
+- Bounded scope/relevant files and explicit non-goals
+- Inputs, constraints and dependencies
+- Measurable acceptance criteria and verification method
+- Expected output and required handoff shape
 
-## Adding an agent
+Suggested task states: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW`, `QA`, `DONE`. Use IDs and a tracked list only for work large enough to need coordination. `DONE` requires observed acceptance evidence, not an implementer assertion.
 
-Add one `agents/<name>.md` with a unique scope, valid OpenCode frontmatter, least-privilege permissions, actionable workflow, explicit boundaries, and an honest final format. Reuse skills; do not add model overrides until the 9Router model is verified. Update `scripts/setup.ps1` required files and `scripts/validate-skills` when the agent is part of the supported portable set, then run the validator and review the diff.
+Handoff: task/status; files changed; decision(s) and evidence; exact checks/results; known limitations; remaining work. Architecture decision: decision, context, alternatives, trade-offs, risks and consequences. Review finding: severity, location, triggering condition/evidence, impact and remediation. QA case: acceptance criterion, command/test, expected/actual result, and `PASS`/`FAIL`/`BLOCKED`/`NOT TESTED`. Blocker: impact, attempts, required decision and next action.
+
+For disagreements, compare evidence, state the actual decision and consult the role/user with authority. Limit the discussion to one evidence-based resolution pass; report unresolved conflicts rather than debate indefinitely. Stop investigating when acceptance criteria are met and remaining uncertainty cannot materially change correctness or safety. After a focused retry/revision fails, report the blocker.
+
+## Quality gates and user approval
+
+Apply gates proportional to scope/risk; a skipped gate is never reported as passed.
+
+1. **Requirements:** scope and acceptance criteria understood; assumptions stated.
+2. **Architecture:** for material changes, fit with existing patterns/data flow, alternatives and risks checked.
+3. **Implementation:** diff matches scope, validation/error paths and existing behavior considered; tests added for nontrivial behavior.
+4. **Review:** independent read-only diff review for broad/high-risk changes; findings require evidence and remediation.
+5. **QA:** execute targeted checks and record exact commands/results; disclose unrun tests.
+6. **Security:** assess sensitive boundaries; report scope and limitations, never assert blanket security.
+7. **Delivery:** summarize changes, tests, skipped gates, risks and unfinished work.
+
+Explicit user approval is required before production deployment, destructive/data-loss database operations, infrastructure deletion, credential changes, financial actions, irreversible changes, or material decisions reserved by the user. Approval is not implied by a request to prepare or review. No agent deploys production by default.
+
+Read-only research, requirements, architecture, review and security roles stay read-only. Engineers change only the assigned scope, inspect user changes first, and do not deploy or perform destructive actions without approval. Bash/edits for DevOps/release/QA remain ask-gated as defined in agent prompts. Existing top-level permissions are preserved.
+
+## Token efficiency, skills and knowledge
+
+- Never activate the whole roster by default; prefer one suitable specialist.
+- Load the narrowest relevant existing skill, not the whole skill library.
+- Avoid duplicate repository scans and pass short, relevant context only.
+- Use codebase-memory Scout for fast provisional lookup, Verify for task-specific evidence by default, Auditor only for bounded deep audits. Observe coverage requirements and fall back to source for recorded gaps.
+- Parallelize only disjoint independent work; do not create review loops without meaningful risk.
+- Use the configured model unless a role-specific alternative is verified; do not claim token/cost savings without actual measurements.
+
+## Evaluation and maintenance
+
+`evals/scenarios.json` is a repeatable routing/safety contract covering simple bugs, features, API, UI, database, security, performance, refactor, ambiguity, failed tests, conflicting recommendations, incomplete work, production deployment, and destructive data changes. Run it with `python -m unittest tests.test_harness -v` and `python scripts/validate-skills`. These checks validate declared routing/configuration only; they do **not** run agents or measure task success, correctness, missed defects, false positives, token use, invocation count, latency, or rework. There is no executed baseline/benchmark in this repository.
+
+To add an agent, first verify no current role/skill already covers the task. Add one narrowly scoped `agents/<name>.md` with valid mode, permission boundaries, input/output contract, escalation and completion evidence; add routing only where necessary. Update expected roles/setup packaging and the scenario/evaluator cases, run validation, and document the role in this catalog. Keep model inherited unless actual availability and role evaluations justify a mapping. Reassess this roster from observed usage rather than adding speculative positions.

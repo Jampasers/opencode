@@ -18,3 +18,5 @@ yarn-error.log*
 *.env
 secrets/
 *.pem
+__pycache__/
+*.py[cod]

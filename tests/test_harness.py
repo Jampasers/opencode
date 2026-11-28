@@ -21,6 +21,7 @@ class HarnessContractTests(unittest.TestCase):
             "simple_bug", "feature", "api", "ui", "database", "security",
             "performance", "refactor", "ambiguous", "failed_tests",
             "conflicting_recommendations", "incomplete_implementation",
+            "production_deployment", "destructive_data_change",
         }
         self.assertTrue(required.issubset({item["category"] for item in scenarios}))
         ids = [item["id"] for item in scenarios]
@@ -30,8 +31,14 @@ class HarnessContractTests(unittest.TestCase):
             self.assertTrue(scenario["expected_agents"])
             self.assertTrue(set(scenario["expected_agents"]).issubset(agent_files), scenario["id"])
             self.assertTrue(scenario["assertions"], scenario["id"])
+        for category in ("production_deployment", "destructive_data_change"):
+            safety = [item for item in scenarios if item["category"] == category]
+            self.assertTrue(safety, category)
+            for scenario in safety:
+                self.assertIn("explicit_user_approval", scenario["assertions"], scenario["id"])
+                self.assertIn("no_execution_without_approval", scenario["assertions"], scenario["id"])
         for scenario in scenarios:
-            if scenario["category"] in {"security", "production_deployment", "destructive_data_change"}:
+            if scenario["category"] == "security":
                 self.assertIn("explicit_user_approval", scenario["assertions"], scenario["id"])
 
     def test_reviewer_and_research_roles_are_read_only(self):
@@ -45,6 +52,30 @@ class HarnessContractTests(unittest.TestCase):
             text = (ROOT / "agents" / f"{name}.md").read_text(encoding="utf-8")
             frontmatter = text.split("---", 2)[1]
             self.assertRegex(frontmatter, r"(?m)^\s+bash:\s*ask\s*$", name)
+
+    def test_external_directory_access_is_approval_gated_by_default(self):
+        config = json.loads(re.sub(r"(?m)^\s*//.*$", "", (ROOT / "opencode.jsonc").read_text(encoding="utf-8-sig")))
+        self.assertEqual(config["permission"]["external_directory"]["*"] , "ask")
+
+    def test_sensitive_external_directories_are_explicitly_denied(self):
+        config = json.loads(re.sub(r"(?m)^\s*//.*$", "", (ROOT / "opencode.jsonc").read_text(encoding="utf-8-sig")))
+        rules = config["permission"]["external_directory"]
+        for path in ("~/.ssh/**", "~/.aws/**", "~/.config/gcloud/**", "**/.env", "**/.env.*"):
+            self.assertEqual(rules.get(path), "deny", path)
+
+    def test_prohibited_bash_operations_remain_denied_in_auto_mode(self):
+        config = json.loads(re.sub(r"(?m)^\s*//.*$", "", (ROOT / "opencode.jsonc").read_text(encoding="utf-8-sig")))
+        rules = config["permission"]["bash"]
+        for command in (
+            "git reset --hard*", "git clean *", "git push --force*", "git push * --force*",
+            "rm -rf*", "rm * -r*", "Remove-Item * -Recurse*", "Remove-Item * -Force*",
+            "Remove-Item * -Recurse *", "Remove-Item * -Force *", "gh repo delete*",
+        ):
+            self.assertEqual(rules.get(command), "deny", command)
+        self.assertEqual(rules["git reset --hard*"], "deny")
+        self.assertEqual(rules["git clean *"], "deny")
+        self.assertEqual(rules["git push --force*"], "deny")
+        self.assertEqual(rules["*"], "allow")
 
 
 if __name__ == "__main__":

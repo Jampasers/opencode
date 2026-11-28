@@ -213,9 +213,18 @@ The user-local Node.js, if installed by setup, lives in
 ```powershell
 npm ci                      # @opencode-ai/plugin + @playwright/test
 npx playwright test         # example browser tests
-python scripts/validate-skills       # skills, agent contracts, roster and routing scenarios
-python -m unittest tests.test_harness -v  # primary config, safety and evaluation fixture checks
+python scripts/validate-skills
+python -m unittest discover -s tests -p "test_*.py" -v
+python evals/runner/run.py validate
+python evals/runner/run.py list
+python evals/runner/run.py run --scenario ROUTE-001  # explicit live model invocation
+python evals/runner/run.py report
 ```
+
+The live evaluator is not part of setup or CI. Its invocation results are
+reported as ungraded: response correctness, token usage, regression rate and
+other unavailable metrics are not inferred. A successful OpenCode process is
+not a passing benchmark.
 
 ## Secrets policy
 

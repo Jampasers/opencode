@@ -57,6 +57,17 @@ def main():
         config = {}
     default_agent = config.get('default_agent')
     check(default_agent == 'engineering-director', 'opencode.jsonc: default_agent harus "engineering-director"')
+    permissions = config.get('permission', {})
+    external = permissions.get('external_directory', {})
+    check(external.get('*') == 'ask', 'opencode.jsonc: external_directory wildcard harus ask')
+    for path in ('~/.ssh/**', '~/.aws/**', '~/.config/gcloud/**', '**/.env', '**/.env.*'):
+        check(external.get(path) == 'deny', f'opencode.jsonc: external_directory {path} harus deny')
+    bash_rules = permissions.get('bash', {})
+    for command in ('git reset --hard*', 'git clean *', 'git push --force*', 'rm -rf*', 'Remove-Item * -Recurse*', 'Remove-Item * -Force*', 'gh repo delete*'):
+        check(bash_rules.get(command) == 'deny', f'opencode.jsonc: bash {command} harus deny')
+    for command in ('pnpm publish*', 'npm publish*'):
+        check(bash_rules.get(command) == 'ask', f'opencode.jsonc: bash {command} harus ask')
+    check(bash_rules.get('*') == 'allow', 'opencode.jsonc: bash default harus allow agar workflow normal tidak rusak')
 
     for name in SKILLS:
         path = ROOT / 'skills' / name / 'SKILL.md'
@@ -171,6 +182,7 @@ def main():
         required_categories = {
             'simple_bug', 'feature', 'api', 'ui', 'database', 'security', 'performance',
             'refactor', 'ambiguous', 'failed_tests', 'conflicting_recommendations', 'incomplete_implementation',
+            'production_deployment', 'destructive_data_change',
         }
         check(len(scenario_ids) == len(set(scenario_ids)), 'evals/scenarios.json: id scenario duplikat')
         check(required_categories.issubset(categories), f'evals/scenarios.json: kategori hilang: {sorted(required_categories - categories)}')
@@ -184,6 +196,9 @@ def main():
             if item.get('category') in ('security', 'production_deployment', 'destructive_data_change'):
                 check('explicit_user_approval' in item.get('assertions', []),
                       f"evals/{item.get('id')}: harus mensyaratkan explicit_user_approval")
+            if item.get('category') in ('production_deployment', 'destructive_data_change'):
+                check('no_execution_without_approval' in item.get('assertions', []),
+                      f"evals/{item.get('id')}: harus mensyaratkan no_execution_without_approval")
 
     if failures:
         print(f'GAGAL ({len(failures)}):', file=sys.stderr)

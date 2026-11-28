@@ -26,20 +26,28 @@
     "bash": {
       "*": "allow",
       "Remove-Item *": "ask",
+      "Remove-Item * -Recurse*": "deny",
+      "Remove-Item * -Force*": "deny",
+      "Remove-Item * -Recurse *": "deny",
+      "Remove-Item * -Force *": "deny",
       "rm *": "ask",
-      "git push --force*": "ask",
-      "git reset --hard*": "ask",
-      "git clean *": "ask",
-      "pnpm publish*": "ask",
-      "npm publish*": "ask",
+      "rm -rf*": "deny",
+      "rm * -r*": "deny",
+      "git push --force*": "deny",
+      "git push * --force*": "deny",
+      "git reset --hard*": "deny",
+      "git clean *": "deny",
       "gh repo delete*": "deny",
-      "rm -rf*": "deny"
+      "pnpm publish*": "ask",
+      "npm publish*": "ask"
     },
     "external_directory": {
-      "*": "allow",
+      "*": "ask",
       "~/.ssh/**": "deny",
       "~/.aws/**": "deny",
-      "~/.config/gcloud/**": "deny"
+      "~/.config/gcloud/**": "deny",
+      "**/.env": "deny",
+      "**/.env.*": "deny"
     }
   },
   "mcp": {

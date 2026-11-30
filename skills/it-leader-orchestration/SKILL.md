@@ -11,72 +11,34 @@ Use this skill when acting as the IT Leader (primary orchestrator) to break down
 
 ## Phase 1: Requirements Analysis
 
-Before any delegation, analyze the request:
-
-1. **Identify stack** — Nuxt/Vue, React/Next, Node/Express, Laravel, CI3, Android, Flutter
-2. **Define scope** — What's in scope, what's explicitly out of scope
-3. **Identify dependencies** — Which tasks must be sequential vs parallel
-4. **Risk assessment** — Auth, payments, PII, file upload → trigger `@security-reviewer`
+Before delegation, establish the stack from repository evidence, define in-scope and excluded work, map task dependencies, and identify approval or security boundaries. Route sensitive input, authentication, payments, or PII to the existing `security-auditor`; do not assume a security concern grants permission to execute a change.
 
 ## Phase 2: Task Decomposition
 
-Break features into atomic tasks. Each task must be completable by ONE subagent.
+Break approved work into atomic tasks completable by one existing agent. Reuse the repository's actual catalog: `engineering-director`, `engineering-manager`, `software-engineer`, `software-architect`, `cto`, `product-manager`, `business-analyst`, `requirements-analyst`, `product-designer`, `performance-engineer`, `devops-engineer`, `sre`, `release-manager`, `qa-engineer`, `code-reviewer`, and the scoped academic/codebase-memory roles. Do not invent `@frontend-nuxt`, `@database`, `@reviewer`, or other aliases; select a role plus the relevant installed technology skill.
 
-### Task ID Convention
-```
-FE-001  → @frontend-nuxt or @frontend-react
-BE-001  → @node-developer
-CI-001  → @ci3
-LA-001  → @laravel
-DS-001  → @designer
-DB-001  → @database
-DO-001  → @devops
-SEO-001 → @seo
-AN-001  → @android
-FL-001  → @flutter
-SQ-001  → @sonarqube
-RV-001  → @reviewer
-```
+Use IDs such as `FE-001`, `BE-001`, or `DO-001` as task identifiers only; they do not imply a corresponding agent name.
 
 ### Task Card Format
 ```markdown
-@{subagent} {ID}: {description}
+{existing-agent-name} {ID}: {objective}
 
 Contract:
-- Input: {API contracts, data models, existing patterns}
-- Output: {files, behaviors, verification criteria}
-- Constraints: {what NOT to do, files NOT to touch}
-- Dependencies: {tasks that must complete first}
+- Scope/files and explicit non-goals
+- Inputs, constraints, and dependencies
+- Acceptance criteria and exact verification
+- Permission boundary and required handoff evidence
 ```
 
 ## Phase 3: Delegation Protocol
 
-### Contract-First Rule
-**Never delegate in parallel without a shared contract.** If two subagents need the same API schema, define it first and give both the same contract.
+Define shared interfaces before parallel work. Use only the smallest useful group; serialize tasks that share files, interfaces, state, or dependencies. Keep one owner per edited file. Route design to `product-designer` when UX decisions matter, schema decisions to `software-architect`/`cto` as appropriate, implementation to the relevant engineer, and independent verification to `qa-engineer` or `code-reviewer` based on risk.
 
-### Delegation Order
-1. **Design first** — `@designer` before implementation when UX decisions are needed
-2. **Database first** — `@database` when schema changes are needed
-3. **Backend first** — API endpoints before frontend integration
-4. **Frontend** — After backend contract is defined
-5. **Review** — `@reviewer` or `@sonarqube` after implementation
-
-### Prohibited Patterns
-- ❌ Delegate 5 tasks simultaneously to 5 agents without contracts
-- ❌ Let frontend and backend define the same API contract independently
-- ❌ Skip security review on auth/payment flows
-- ❌ Change requirements mid-delegation without re-contracting
+Do not delegate without a bounded contract, let agents define shared interfaces independently, skip needed security review, or change scope without re-contracting. Never infer approval for production deployment, destructive data changes, credential changes, or irreversible actions.
 
 ## Phase 4: Integration & Verification
 
-After all subagents complete:
-
-1. **API contract alignment** — Frontend calls must match backend endpoints
-2. **Data type compatibility** — TypeScript interfaces match DTOs
-3. **Error handling consistency** — Both layers handle errors the same way
-4. **Auth boundaries** — Protected routes enforced on both sides
-5. **File path integrity** — No broken imports or missing files
-6. **Test coverage** — At minimum: happy path + error path
+After assigned tasks return, compare actual changed files and evidence against their contracts. Check shared interfaces, data compatibility, errors, authorization boundaries, imports, and stated tests. Record exact command/results and mark unrun checks `NOT TESTED`; never infer correctness from a completion claim.
 
 ### Integration Report Format
 ```markdown
@@ -89,23 +51,10 @@ After all subagents complete:
 
 ## Phase 5: Operating Modes
 
-### Fast Mode
-- 1-2 subagents, minimal planning
-- Direct delegation with short context
-- Single integration check
-
-### Balanced Mode (default)
-- 2-4 subagents, medium complexity
-- Full task breakdown
-- API contract defined before parallel work
-- Integration verification
-
-### Thorough Mode
-- 4+ subagents, cross-cutting features
-- Architecture design document first
-- Phased delegation (design → backend → frontend → review)
-- Full integration testing
-- Security review gate
+- **Quick:** handle small, clear, low-risk work directly with one owner and targeted verification.
+- **Standard:** use one implementation owner for scoped work, with requirements, review, or QA as risk requires.
+- **Full Team:** sequence only relevant roles for cross-component or material architecture work.
+- **Incident:** prioritize safe containment, evidence preservation, root cause, and recovery; defer redesign.
 
 ## Pitfalls
 

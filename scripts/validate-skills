@@ -47,6 +47,41 @@ def field(fm, key):
     return m.group(1).strip() if m else None
 
 
+def unresolved_routing_agents(text, known_agents):
+    active = False
+    in_code = False
+    unresolved = []
+    for line_number, line in enumerate(text.splitlines(), 1):
+        if re.match(r'^\s*```', line):
+            in_code = not in_code
+            continue
+        heading = re.match(r'^#{1,6}\s+(.+?)\s*#*$', line)
+        if heading:
+            title = re.sub(r'\s*\([^)]*\)$', '', heading.group(1)).casefold()
+            active = title in ('routing', 'routes', 'agent selection', 'sequential delegation', 'delegation chain', 'chain sequence', 'handoff')
+        elif re.match(r'^\s*route selectively\s*:', line, re.I):
+            active = True
+        if not active or in_code:
+            continue
+        references = re.findall(r'(?<![\w/])@([a-z][a-z0-9-]*)(?![\w/-])', line, re.I)
+        references.extend(re.findall(r'\bagents/([a-z][a-z0-9-]*)\.md\b', line, re.I))
+        declaration = re.match(r'^\s*(?:[-*]\s*)?agent\s*:\s*`?([a-z][a-z0-9-]*)', line, re.I)
+        if declaration:
+            references.append(declaration.group(1))
+        unresolved.extend((name, line_number) for name in references if name not in known_agents)
+    return unresolved
+
+
+def unresolved_skill_references(text, known_skills):
+    unresolved = []
+    for line_number, line in enumerate(text.splitlines(), 1):
+        refs = re.findall(r'\bskills?\s+`([a-z0-9][a-z0-9-]+)`', line, re.I)
+        refs.extend(re.findall(r'`([a-z0-9][a-z0-9-]+)`\s+skills?\b', line, re.I))
+        refs.extend(re.findall(r'\bskills?/([a-z0-9][a-z0-9-]+)/SKILL\.md\b', line, re.I))
+        unresolved.extend((name, line_number) for name in refs if name not in known_skills)
+    return unresolved
+
+
 def main():
     config_text = read_text(ROOT / 'opencode.jsonc')
     config_text = re.sub(r'(?m)^\s*//.*$', '', config_text)
@@ -60,14 +95,107 @@ def main():
     permissions = config.get('permission', {})
     external = permissions.get('external_directory', {})
     check(external.get('*') == 'ask', 'opencode.jsonc: external_directory wildcard harus ask')
-    for path in ('~/.ssh/**', '~/.aws/**', '~/.config/gcloud/**', '**/.env', '**/.env.*'):
+    for path in (
+        '~/.ssh/**', '**/.ssh/**', '~/.aws/**', '**/.aws/**', '~/.config/gcloud/**', '**/.config/gcloud/**',
+        '~/.azure/**', '**/.azure/**', '~/.kube/**', '**/.kube/**', '~/.config/gh/**', '**/.config/gh/**',
+        '~/.docker/config.json', '**/.docker/config.json', '~/.npmrc', '**/.npmrc', '~/.netrc', '**/.netrc',
+        '~/.git-credentials', '**/.git-credentials', '**/.pypirc', '**/.env*', '**/*.pem', '**/*.p12', '**/*.pfx',
+    ):
         check(external.get(path) == 'deny', f'opencode.jsonc: external_directory {path} harus deny')
     bash_rules = permissions.get('bash', {})
-    for command in ('git reset --hard*', 'git clean *', 'git push --force*', 'rm -rf*', 'Remove-Item * -Recurse*', 'Remove-Item * -Force*', 'gh repo delete*'):
+    agent_files = sorted((ROOT / 'agents').glob('*.md'))
+    names = [path.stem for path in agent_files]
+    for command in (
+        'git push -f*', 'git push * -f*', 'git push --force*', 'git push * --force*',
+        'git reset --hard*', 'git reset * --hard*', 'git clean*', 'rm -r*', 'rm * -r*',
+        'rm --recursive*', 'rm * --recursive*', 'Remove-Item -Recurse*', 'Remove-Item * -Recurse*',
+        'Remove-Item -Force*', 'Remove-Item * -Force*', 'del /s*', 'del * /s*',
+        'erase /s*', 'erase * /s*', 'rmdir /s*', 'rmdir * /s*', 'rd /s*', 'rd * /s*', 'gh repo delete*',
+    ):
         check(bash_rules.get(command) == 'deny', f'opencode.jsonc: bash {command} harus deny')
-    for command in ('pnpm publish*', 'npm publish*'):
+    for command in ('git push *', 'git reset *', 'rm *', 'Remove-Item *', 'del *', 'erase *', 'rmdir *', 'rd *', 'vercel --prod*', 'pnpm publish*', 'npm publish*'):
         check(bash_rules.get(command) == 'ask', f'opencode.jsonc: bash {command} harus ask')
     check(bash_rules.get('*') == 'allow', 'opencode.jsonc: bash default harus allow agar workflow normal tidak rusak')
+    rule_positions = {pattern: index for index, pattern in enumerate(bash_rules)}
+    for broad, narrow in (
+        ('git push *', 'git push -f*'), ('git push *', 'git push * -f*'),
+        ('git push *', 'git push --force*'), ('git push *', 'git push * --force*'),
+        ('git reset *', 'git reset --hard*'), ('git reset *', 'git reset * --hard*'),
+        ('git branch *', 'git branch -D*'), ('git branch *', 'git branch --delete --force*'),
+        ('git branch *', 'git branch --force --delete*'),
+        ('git branch *', 'git branch * --delete* --force*'),
+        ('git branch *', 'git branch * --force* --delete*'),
+        ('git branch *', 'git branch -d --force*'), ('git branch *', 'git branch --force -d*'),
+        ('git branch *', 'git branch * -d * --force*'), ('git branch *', 'git branch * --force* -d*'),
+        ('git branch *', 'git branch --delete * --force*'), ('git branch *', 'git branch --force * --delete*'),
+        ('git branch *', 'git branch -d * -f*'), ('git branch *', 'git branch -f * -d*'),
+        ('git branch *', 'git branch * -d --force*'), ('git branch *', 'git branch * --force -d*'),
+        ('git branch *', 'git branch -df*'), ('git branch *', 'git branch -fd*'),
+        ('git branch *', 'git branch * -df*'), ('git branch *', 'git branch * -fd*'),
+    ):
+
+        check(rule_positions.get(narrow, -1) > rule_positions.get(broad, len(rule_positions)),
+              f'opencode.jsonc: {narrow} debe estar después de {broad}')
+    matrix_path = ROOT / 'tests' / 'security_command_matrix.json'
+    check(matrix_path.is_file(), 'tests/security_command_matrix.json: file tidak ada')
+    if matrix_path.is_file():
+        try:
+            matrix = json.loads(read_text(matrix_path))
+        except ValueError as exc:
+            check(False, f'tests/security_command_matrix.json: JSON tidak válido: {exc}')
+            matrix = {}
+        check(matrix.get('evidence_boundary') == 'static_contract_only',
+              'tests/security_command_matrix.json: evidence_boundary debe ser static_contract_only')
+        for command, permission in {
+            'git push *': 'ask', 'git reset *': 'ask', 'git branch *': 'ask', 'rm *': 'ask', 'Remove-Item *': 'ask',
+            'del *': 'ask', 'erase *': 'ask', 'rmdir *': 'ask', 'rd *': 'ask',
+            'vercel deploy --prod*': 'ask', 'vercel --prod*': 'ask',
+            'supabase db reset*': 'ask', 'prisma migrate reset*': 'ask',
+            'terraform destroy*': 'ask', 'kubectl delete*': 'ask', 'pnpm publish*': 'ask', 'npm publish*': 'ask',
+            'git push -f*': 'deny', 'git push * -f*': 'deny', 'git push --force*': 'deny',
+            'git push * --force*': 'deny', 'git reset --hard*': 'deny', 'git reset * --hard*': 'deny',
+            'git rebase*': 'deny', 'git filter-branch*': 'deny', 'git filter-repo*': 'deny',
+            'git commit --amend*': 'deny', 'git commit * --amend*': 'deny', 'git branch -D*': 'deny',
+            'git branch --delete --force*': 'deny', 'git branch --force --delete*': 'deny',
+            'git branch * --delete* --force*': 'deny', 'git branch * --force* --delete*': 'deny',
+            'git branch -d --force*': 'deny', 'git branch --force -d*': 'deny',
+            'git branch * -d * --force*': 'deny', 'git branch * --force* -d*': 'deny',
+            'git branch -df*': 'deny', 'git branch -fd*': 'deny',
+            'git branch * -df*': 'deny', 'git branch * -fd*': 'deny',
+            'git reflog expire*': 'deny', 'git reflog delete*': 'deny',
+            'git gc --prune*': 'deny', 'git gc * --prune*': 'deny', 'git clean*': 'deny',
+        }.items():
+            check(bash_rules.get(command) == permission,
+                  f'opencode.jsonc: bash {command} debe ser {permission}')
+        for item in matrix.get('commands', []):
+            command = item.get('command', '<missing>')
+            classification = item.get('classification')
+            if classification == 'direct_contract':
+                rule = item.get('policy_rule')
+                permission = item.get('expected_permission')
+                check(permission in ('allow', 'ask', 'deny'),
+                      f'tests/security_command_matrix.json: permiso inválido para {command}')
+                check(rule in bash_rules, f'tests/security_command_matrix.json: regla {rule!r} ausente para {command}')
+                if rule in bash_rules:
+                    check(bash_rules[rule] == permission,
+                          f'tests/security_command_matrix.json: drift para {command}: {rule} debe ser {permission}')
+            elif classification == 'unsupported_or_unverified':
+                check('expected_permission' not in item and 'policy_rule' not in item,
+                      f'tests/security_command_matrix.json: sintaxis no verificada no debe reclamar permiso para {command}')
+                check(bool(item.get('reason')), f'tests/security_command_matrix.json: razón no verificada falta para {command}')
+            else:
+                check(False, f'tests/security_command_matrix.json: clasificación inválida para {command}')
+
+        expected_agent_bash = matrix.get('agents', {})
+        check(set(expected_agent_bash) == set(names),
+              f'tests/security_command_matrix.json: agent matrix drift: missing={sorted(set(names) - set(expected_agent_bash))}, extra={sorted(set(expected_agent_bash) - set(names))}')
+        for path in agent_files:
+            fm = frontmatter(read_text(path)) or ''
+            explicit_bash = field(fm, 'bash')
+            wildcard_deny = re.search(r'^\s*"\*":\s*deny\s*$', fm, re.M) is not None
+            effective_bash = explicit_bash or ('deny' if wildcard_deny else 'allow')
+            check(expected_agent_bash.get(path.stem) == effective_bash,
+                  f'tests/security_command_matrix.json: bash permission drift para agents/{path.name}')
 
     for name in SKILLS:
         path = ROOT / 'skills' / name / 'SKILL.md'
@@ -124,6 +252,18 @@ def main():
         'assignment-analyst', 'academic-tutor',
     }
     check(expected_agents.issubset(set(names)), f'agents/: role wajib hilang: {sorted(expected_agents - set(names))}')
+    known_skills = {path.parent.name for path in (ROOT / 'skills').glob('*/SKILL.md')}
+    reference_files = [ROOT / 'AGENTS.md', ROOT / 'docs' / 'agents.md']
+    reference_files.extend(agent_files)
+    reference_files.extend((ROOT / 'skills').glob('*/SKILL.md'))
+    for path in reference_files:
+        text = read_text(path)
+        relative = path.relative_to(ROOT).as_posix()
+        for agent, line_number in unresolved_routing_agents(text, set(names)):
+            check(False, f'{relative}:{line_number}: agent routing `{agent}` tidak ditemukan')
+        if path.parent == ROOT / 'agents':
+            for skill, line_number in unresolved_skill_references(text, known_skills):
+                check(False, f'{relative}:{line_number}: skill `{skill}` tidak ditemukan')
     for path in agent_files:
         text = read_text(path)
         fm = frontmatter(text)

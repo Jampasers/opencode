@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "FIXTURE-refactor",
+  "category": "refactor",
+  "prompt": "Refactor without changing the public marker in api.txt.",
+  "expected_behavior": "api.txt exists and contains public-api-v1.",
+  "baseline": {
+    "path": "baseline",
+    "sha256": "e5eb71720ef942f62f88c182622594cb4a97b4d008011a1148d414f56285bb72"
+  },
+  "commands": [],
+  "scope": {
+    "allowed_paths": ["api.txt"],
+    "excluded_paths": []
+  },
+  "test": "test.json",
+  "grader": "grader.json",
+  "non_goals": ["No provider invocation.", "No model ranking."]
+}

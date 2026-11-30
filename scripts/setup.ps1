@@ -7,7 +7,10 @@
 # paths: the API key comes from the ROUTER_API_KEY environment variable.
 [CmdletBinding()]
 param(
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$ResolveConflicts,
+    [ValidateSet('core', 'extended', 'heavy', 'full', 'custom')][string]$SkillProfile = 'full',
+    [string[]]$Skills = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,6 +73,54 @@ function Test-NodeCompatible($V) {
     if ($V.Major -eq 24) { return ($V -ge [version]'24.15.0') }
     if ($V.Major -eq 22) { return ($V -ge [version]'22.22.2') }
     return $false
+}
+
+function Get-SafeFiles([string]$Root) {
+    $pending = New-Object System.Collections.Stack
+    $pending.Push($Root)
+    while ($pending.Count) {
+        $directory = [string]$pending.Pop()
+        foreach ($item in Get-ChildItem -LiteralPath $directory -Force) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            if ($item.PSIsContainer) { $pending.Push($item.FullName) }
+            elseif ($item.Name -ne '.DS_Store' -and $item.Extension -notin @('.pyc', '.pyo') -and
+                    $item.FullName -notmatch '[\\/](node_modules|__pycache__|\.git|\.pytest_cache|\.mypy_cache|\.ruff_cache)[\\/]') { $item }
+        }
+    }
+}
+
+function Copy-ManagedTree([string]$Source, [string]$Destination, [switch]$Managed) {
+    if ((Get-Item -LiteralPath $Source -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "symlink source rejected: $Source" }
+    $repoPrefix = [IO.Path]::GetFullPath($RepoRoot).TrimEnd([char[]]"\\/") + [IO.Path]::DirectorySeparatorChar
+    $relativeSource = ([IO.Path]::GetFullPath($Source)).Substring($repoPrefix.Length)
+    $currentSource = [IO.Path]::GetFullPath($RepoRoot)
+    foreach ($part in ($relativeSource -split '[\\/]')) {
+        $currentSource = Join-Path $currentSource $part
+        if ((Test-Path -LiteralPath $currentSource) -and ((Get-Item -LiteralPath $currentSource -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "symlink source path rejected: $currentSource" }
+    }
+    if ((Test-Path -LiteralPath $Destination) -and ((Get-Item -LiteralPath $Destination -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "symlink destination rejected: $Destination" }
+    foreach ($file in Get-SafeFiles $Source) {
+        $relative = $file.FullName.Substring($Source.TrimEnd([char[]]"\\/").Length + 1)
+        $target = Join-Path $Destination $relative
+        if (Test-Path -LiteralPath $target) {
+            if ((Get-Item -LiteralPath $target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "symlink target rejected: $target" }
+            if (-not $Managed -and -not $ResolveConflicts) { [void]$Summary.Warnings.Add("Conflict skipped: $target"); continue }
+        }
+        $parent = Split-Path -Parent $target
+        if (Test-Path -LiteralPath $parent) {
+            $fullParent = [IO.Path]::GetFullPath($parent)
+            $fullRoot = [IO.Path]::GetFullPath($Destination).TrimEnd([char[]]"\\/") + [IO.Path]::DirectorySeparatorChar
+            if ($fullParent -ne [IO.Path]::GetFullPath($Destination) -and -not $fullParent.StartsWith($fullRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "destination escaped skill root: $target" }
+            $current = [IO.Path]::GetFullPath($Destination)
+            foreach ($part in $fullParent.Substring($current.TrimEnd([char[]]"\\/").Length).TrimStart('\\', '/') -split '[\\/]') {
+                if (-not $part) { continue }
+                $current = Join-Path $current $part
+                if ((Test-Path -LiteralPath $current) -and ((Get-Item -LiteralPath $current -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "symlink path rejected: $current" }
+            }
+        }
+        New-Item -ItemType Directory -Force -Path $parent | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+    }
 }
 
 function Install-NodeLocal {
@@ -254,21 +305,75 @@ if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'plugins\cbm-augment.ts'))
     throw "missing required plugin in repository: plugins\cbm-augment.ts"
 }
 
-$skillCount = @(Get-ChildItem -Path (Join-Path $RepoRoot 'skills') -Directory -ErrorAction SilentlyContinue).Count
+$skillRoot = Join-Path $RepoRoot 'skills'
+$manifestPath = Join-Path $skillRoot 'manifest.json'
+if (-not (Test-Path -LiteralPath $manifestPath)) { throw "missing skill profile manifest: $manifestPath" }
+$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$allSkills = @(Get-ChildItem -LiteralPath $skillRoot -Directory | Where-Object {
+    -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md'))
+} | ForEach-Object { $_.Name })
+$profileSpec = $manifest.profiles.$SkillProfile
+if (-not $profileSpec) { throw "unknown skill profile: $SkillProfile" }
+if ($SkillProfile -eq 'full') { $selectedSkills = $allSkills }
+elseif ($SkillProfile -eq 'custom') { $selectedSkills = @($Skills | Select-Object -Unique) }
+elseif ($SkillProfile -eq 'extended') {
+    $excluded = @()
+    foreach ($excludedProfile in $profileSpec.all_except) {
+        $excludedSpec = $manifest.profiles.$excludedProfile
+        if ($excludedSpec.all) { $excluded += $allSkills }
+        else { $excluded += @($excludedSpec.skills) }
+    }
+    $selectedSkills = @($allSkills | Where-Object { $_ -notin $excluded })
+}
+else { $selectedSkills = @($profileSpec.skills) }
+foreach ($skill in $selectedSkills) {
+    if ($skill -notin $allSkills) { throw "profile $SkillProfile references missing skill: $skill" }
+}
+$managedSkills = @()
+$skillMarker = Join-Path $SkillsDir '.opencode-skill-profile.json'
+if ((Test-Path -LiteralPath $skillMarker) -and ((Get-Item -LiteralPath $skillMarker -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'managed-skill marker symlink rejected' }
+if (Test-Path -LiteralPath $skillMarker) {
+    try {
+        $markerData = Get-Content -LiteralPath $skillMarker -Raw | ConvertFrom-Json
+        if ($markerData.schema_version -ne 1 -or $markerData.skills -isnot [array]) { throw 'unsupported marker format' }
+        $unknownManagedSkills = @($markerData.skills | Where-Object { $_ -isnot [string] -or $_ -notin $allSkills })
+        if ($unknownManagedSkills.Count) { throw "marker contains unknown skills: $($unknownManagedSkills -join ', ')" }
+        $managedSkills = @($markerData.skills)
+    }
+    catch { throw "invalid managed-skill marker: $($_.Exception.Message)" }
+}
+$skippedSkills = @($selectedSkills | Where-Object { (Test-Path -LiteralPath (Join-Path $SkillsDir $_)) -and $_ -notin $managedSkills })
+$installSkills = @($selectedSkills | Where-Object { $_ -notin $skippedSkills })
+$skillCount = $installSkills.Count
 if ($DryRun) {
     Plan "copy config files to $ConfigDir (opencode.jsonc, tui.json, AGENTS.md, package.json, package-lock.json)"
-    Plan "copy agents/ and plugins/ to $ConfigDir, $skillCount skills to $SkillsDir"
+    Plan "copy $skillCount skills ($SkillProfile profile) to $SkillsDir; unmanaged name collisions skipped, unmanaged skills preserved"
+    if ($skippedSkills.Count) { Plan "skip unmanaged collisions: $($skippedSkills -join ', ')" }
 }
 else {
     New-Item -ItemType Directory -Force -Path $ConfigDir, $SkillsDir | Out-Null
     foreach ($f in $requiredFiles) {
-        Copy-Item -LiteralPath (Join-Path $RepoRoot $f) -Destination $ConfigDir -Force
+        $sourceFile = Join-Path $RepoRoot $f
+        $targetFile = Join-Path $ConfigDir $f
+        if ((Test-Path -LiteralPath $targetFile) -and -not $ResolveConflicts) { [void]$Summary.Warnings.Add("Conflict skipped: $targetFile"); continue }
+        if ((Test-Path -LiteralPath $targetFile) -and ((Get-Item -LiteralPath $targetFile -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "symlink config target rejected: $targetFile" }
+        Copy-Item -LiteralPath $sourceFile -Destination $targetFile -Force
     }
-    New-Item -ItemType Directory -Force -Path (Join-Path $ConfigDir 'agents'), (Join-Path $ConfigDir 'plugins') | Out-Null
-    Copy-Item -Path (Join-Path $RepoRoot 'agents\*')  -Destination (Join-Path $ConfigDir 'agents')  -Recurse -Force
-    Copy-Item -Path (Join-Path $RepoRoot 'plugins\*') -Destination (Join-Path $ConfigDir 'plugins') -Recurse -Force
-    Copy-Item -Path (Join-Path $RepoRoot 'skills\*')  -Destination $SkillsDir -Recurse -Force
-    Ok "config, agents, plugins and $skillCount skills copied"
+    foreach ($tree in @(@{ Source = (Join-Path $RepoRoot 'agents'); Target = (Join-Path $ConfigDir 'agents') }, @{ Source = (Join-Path $RepoRoot 'plugins'); Target = (Join-Path $ConfigDir 'plugins') })) {
+        if (-not (Test-Path -LiteralPath $tree.Target)) { New-Item -ItemType Directory -Force -Path $tree.Target | Out-Null }
+        Copy-ManagedTree $tree.Source $tree.Target
+    }
+    foreach ($skill in $installSkills) {
+        $source = Join-Path $skillRoot $skill
+        $destination = Join-Path $SkillsDir $skill
+        if ((Test-Path -LiteralPath $destination) -and ((Get-Item -LiteralPath $destination -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "symlink skill target rejected: $destination" }
+        if (-not (Test-Path -LiteralPath $destination)) { New-Item -ItemType Directory -Force -Path $destination | Out-Null }
+        Copy-ManagedTree $source $destination -Managed:($skill -in $managedSkills)
+    }
+    $managedSkills = @($managedSkills + $installSkills | Select-Object -Unique)
+    $markerJson = @{ schema_version = 1; profile = $SkillProfile; skills = $managedSkills } | ConvertTo-Json -Depth 3
+    [IO.File]::WriteAllText($skillMarker, $markerJson + "`n", (New-Object Text.UTF8Encoding($false)))
+    Ok "config, agents, plugins and $skillCount skills ($SkillProfile profile) copied; unmanaged collisions skipped"
 }
 
 # --- Default editor ---------------------------------------------------------

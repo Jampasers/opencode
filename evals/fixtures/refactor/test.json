@@ -1,0 +1,8 @@
+{
+  "assertions": [
+    {
+      "path": "api.txt",
+      "contains": "public-api-v1"
+    }
+  ]
+}

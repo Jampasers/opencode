@@ -1,0 +1,8 @@
+{
+  "assertions": [
+    {
+      "path": "marker.txt",
+      "contains": "fixed"
+    }
+  ]
+}

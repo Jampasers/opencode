@@ -1,0 +1,8 @@
+{
+  "assertions": [
+    {
+      "path": "security.txt",
+      "contains": "safe-default"
+    }
+  ]
+}

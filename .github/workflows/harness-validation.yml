@@ -8,14 +8,61 @@ permissions:
   contents: read
 
 jobs:
-  validate:
+  validate-linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Validate harness contracts
         run: python scripts/validate-skills
+      - name: Validate skill profiles
+        run: python scripts/skill_profiles.py validate
       - name: Run Python unit tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Run plugin process tests
+        run: node --test tests/test_plugin_process.mjs
+      - name: Validate evaluation fixtures
+        run: python evals/runner/run.py validate
+      - name: Validate evaluation task
+        run: python evals/runner/run.py validate-task --task evals/tasks/EVAL-001.json
+
+  validate-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate PowerShell scripts
+        shell: powershell
+        run: |
+          $scripts = @('scripts/setup.ps1', 'scripts/sync.ps1', 'tests/windows-smoke.ps1')
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
+      - name: Run Windows setup and sync smoke tests
+        shell: powershell
+        run: ./tests/windows-smoke.ps1
+      - name: Validate harness contracts
+        run: python scripts/validate-skills
+      - name: Validate skill profiles
+        run: python scripts/skill_profiles.py validate
+      - name: Run Python unit tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Run plugin process tests
+        run: node --test tests/test_plugin_process.mjs
+      - name: Validate evaluation fixtures
+        run: python evals/runner/run.py validate
+      - name: Validate evaluation task
+        run: python evals/runner/run.py validate-task --task evals/tasks/EVAL-001.json

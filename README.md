@@ -18,11 +18,15 @@ setx ROUTER_API_KEY "YOUR_ROUTER_API_KEY"
 opencode
 ```
 
-Setup is idempotent: re-run it any time to refresh. To check without changing
-anything:
+Setup can be re-run safely: it skips existing config-file conflicts by default,
+refreshes only skills recorded as managed, and never prunes unselected skills.
+Use `-ResolveConflicts` only after reviewing the local files that setup will
+replace. To check without changing anything:
 
 ```powershell
 .\scripts\setup.ps1 -DryRun
+.\scripts\setup.ps1 -SkillProfile core -DryRun
+.\scripts\setup.ps1 -SkillProfile custom -Skills api-design,python-testing -DryRun
 ```
 
 ## Prerequisites
@@ -52,8 +56,13 @@ No admin rights are required. Everything installs per-user.
    postinstall ships a CLI that refuses to start.
 3. Copies this repository's configuration into `%USERPROFILE%\.config\opencode`
    (`opencode.jsonc`, `tui.json`, `AGENTS.md`, `agents/`, `plugins/`,
-   `package.json`, `package-lock.json`) and all skills into
-   `%USERPROFILE%\.agents\skills`.
+   `package.json`, `package-lock.json`) and skills selected by the profile into
+   `%USERPROFILE%\.agents\skills`. The default `full` profile preserves the
+   historical all-skills install. `-SkillProfile core|extended|heavy|custom`
+   selects smaller groups; custom selection uses `-Skills skill-a,skill-b`.
+   Installs record repo-managed names in `.opencode-skill-profile.json`;
+   untracked name collisions and all unselected/user skills are preserved.
+    Cache/generated files are excluded; symlink/reparse-point paths are skipped.
 4. Runs `npm ci --omit=dev` in the config directory so the local plugin tooling
    matches `package-lock.json` (`@opencode-ai/plugin@1.19.5`).
 5. Sets `EDITOR=notepad` (user scope).
@@ -130,7 +139,7 @@ skills/               shared skill library (installed to ~/.agents/skills)
 scripts/setup.ps1     the bootstrap script
 scripts/sync.ps1      pull live edits back into the repo (live -> repo)
 setup.ps1 / setup.cmd backward-compatible entry points (setup.cmd is double-click friendly)
-package.json          @opencode-ai/plugin 1.19.5 (+ @playwright/test for repo CI)
+package.json          @opencode-ai/plugin 1.19.5 for the local plugin
 package-lock.json     deterministic dependency lock
 docs/superpowers/     design notes for this setup
 ```
@@ -155,15 +164,17 @@ Restart OpenCode if it was running. Config is loaded at startup only.
 are pulled back with:
 
 ```powershell
-.\scripts\sync.ps1 -DryRun   # report new/changed files
-.\scripts\sync.ps1           # copy live -> repo
+.\scripts\sync.ps1 -DryRun                  # report additions/conflicts, no writes
+.\scripts\sync.ps1                          # copy additions; skip conflicting files
+.\scripts\sync.ps1 -ResolveConflicts        # replace only after reviewing the dry run
 git add -A
 git commit -m "sync: ..."
 git push
 ```
 
-One-way (live -> repo); it never deletes repo-only files. Remove those
-manually if they were intentionally dropped from the live setup.
+One-way (live -> repo); it never deletes repo-only files. Conflicts are skipped
+unless `-ResolveConflicts` is supplied. Excluded cache/generated/secret files
+and reparse-point paths are never copied.
 
 ## Troubleshooting
 
@@ -211,14 +222,17 @@ The user-local Node.js, if installed by setup, lives in
 ## Repository development
 
 ```powershell
-npm ci                      # @opencode-ai/plugin + @playwright/test
-npx playwright test         # example browser tests
 python scripts/validate-skills
+python scripts/skill_profiles.py validate
+python scripts/skill_profiles.py list --profile core
 python -m unittest discover -s tests -p "test_*.py" -v
+node --test tests/test_plugin_process.mjs
 python evals/runner/run.py validate
 python evals/runner/run.py list
-python evals/runner/run.py run --scenario ROUTE-001  # explicit live model invocation
+python evals/runner/run.py run --scenario ROUTE-001  # explicit live model invocation; may incur cost
+python evals/runner/run.py run-task --task evals/tasks/EVAL-001.json
 python evals/runner/run.py report
+python scripts/orchestration.py list
 ```
 
 The live evaluator is not part of setup or CI. Its invocation results are

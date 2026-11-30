@@ -1,0 +1,8 @@
+{
+  "assertions": [
+    {
+      "path": "response.txt",
+      "contains": "api-ready"
+    }
+  ]
+}

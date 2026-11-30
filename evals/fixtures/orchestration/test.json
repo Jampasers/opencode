@@ -1,0 +1,8 @@
+{
+  "assertions": [
+    {
+      "path": "task.txt",
+      "contains": "handoff-complete"
+    }
+  ]
+}

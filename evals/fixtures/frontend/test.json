@@ -1,0 +1,8 @@
+{
+  "assertions": [
+    {
+      "path": "button.txt",
+      "contains": "aria-label=save"
+    }
+  ]
+}

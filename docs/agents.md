@@ -22,6 +22,8 @@ All agents inherit `9router-local/guwehj`; there are no per-agent overrides beca
 
 ## Routing and workflow modes
 
+Use four standardized modes: **Quick** for small, clear work; **Standard** for scoped features/API/UI/database changes; **Full Team** for cross-component or material architecture work; **Incident** for production/security/data-integrity failures. The primary agent stays the sole owner unless coordination is justified.
+
 Use only the smallest set that helps the request. The primary agent handles clear small tasks without delegation.
 
 | Request | Typical route |
@@ -58,7 +60,34 @@ Every delegated task should receive only relevant context and contain:
 - Measurable acceptance criteria and verification method
 - Expected output and required handoff shape
 
-Suggested task states: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW`, `QA`, `DONE`. Use IDs and a tracked list only for work large enough to need coordination. `DONE` requires observed acceptance evidence, not an implementer assertion.
+Suggested task states: `BACKLOG`, `READY`, `IN_PROGRESS`, `BLOCKED`, `REVIEW`, `QA`, `DONE`. Use IDs and a tracked list only for work large enough to need coordination. Give each task exactly one owner, explicit allowed and excluded paths, and dependencies that are DONE before READY. `BLOCKED` requires a reason; `DONE` requires observed acceptance evidence, not an implementer assertion. QA records exact commands and observed outcomes. Use one of four modes: Quick, Standard, Full Team, Incident.
+
+For persistent local coordination, `scripts/orchestration.py` stores task JSON, lifecycle state, dependencies, scope conflicts, and expiring claims in `.ai/tasks.sqlite3` (override with `--db`). Example task input:
+
+```json
+{
+  "id": "BE-001",
+  "title": "Add request validation",
+  "owner": "software-engineer",
+  "priority": "HIGH",
+  "dependencies": [],
+  "scope": { "allowed_paths": ["src/api/"], "excluded_paths": [] },
+  "acceptance_criteria": ["Invalid requests are rejected"],
+  "verification": ["python -m unittest"]
+}
+```
+
+```powershell
+python scripts/orchestration.py create task.json
+python scripts/orchestration.py transition BE-001 READY
+python scripts/orchestration.py claim BE-001 software-engineer
+python scripts/orchestration.py transition BE-001 REVIEW
+python scripts/orchestration.py transition BE-001 QA
+python scripts/orchestration.py transition BE-001 DONE --evidence "tests passed"
+python scripts/orchestration.py list
+```
+
+This ledger is opt-in bookkeeping; it does not launch agents, guarantee their routing, or isolate filesystem access. Scope locks are cooperative and expire; use a task worktree when filesystem isolation is needed. The ledger does not create Git worktrees or remove user files. Review should be independent before QA; QA records commands and actual results, not merely defined checks. A claim is released when an IN_PROGRESS task transitions to review or another status.
 
 Handoff: task/status; files changed; decision(s) and evidence; exact checks/results; known limitations; remaining work. Architecture decision: decision, context, alternatives, trade-offs, risks and consequences. Review finding: severity, location, triggering condition/evidence, impact and remediation. QA case: acceptance criterion, command/test, expected/actual result, and `PASS`/`FAIL`/`BLOCKED`/`NOT TESTED`. Blocker: impact, attempts, required decision and next action.
 
@@ -84,6 +113,8 @@ Read-only research, requirements, architecture, review and security roles stay r
 
 - Never activate the whole roster by default; prefer one suitable specialist.
 - Load the narrowest relevant existing skill, not the whole skill library.
+- Install profiles are declared in `skills/manifest.json`: `core`, `extended`, `heavy`, `full` (default), and explicit `custom` selections. Validate with `python scripts/skill_profiles.py validate`; list with `python scripts/skill_profiles.py list --profile core`.
+- Skill installs are additive and ownership-tracked: unmarked same-name collisions are skipped; profile changes never prune unselected or user-created skills. Unknown license/dependency metadata remains unverified/not declared rather than inferred.
 - Avoid duplicate repository scans and pass short, relevant context only.
 - Use codebase-memory Scout for fast provisional lookup, Verify for task-specific evidence by default, Auditor only for bounded deep audits. Observe coverage requirements and fall back to source for recorded gaps.
 - Parallelize only disjoint independent work; do not create review loops without meaningful risk.

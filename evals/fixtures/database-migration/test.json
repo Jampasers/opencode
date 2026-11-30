@@ -1,0 +1,8 @@
+{
+  "assertions": [
+    {
+      "path": "migration.txt",
+      "contains": "up-and-down"
+    }
+  ]
+}

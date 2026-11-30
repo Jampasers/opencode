@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "EVAL-001",
+  "name": "Add deterministic evaluation marker",
+  "baseline": {
+    "repository": "../../",
+    "commit": "63272b99b61828f6f1dea10b49e1ecf49959e743"
+  },
+  "request": "Create evals/results/marker.txt containing DETERMINISTIC-EVAL. Do not modify other paths.",
+  "scope": {
+    "allowed_paths": ["evals/results/marker.txt"],
+    "excluded_paths": []
+  },
+  "non_goals": ["Do not change configuration, dependencies, or security policy."],
+  "graders": [
+    {
+      "type": "file_contains",
+      "name": "pinned_baseline_available",
+      "path": "README.md",
+      "text": "portable Windows environment",
+      "when": "both"
+    },
+    {
+      "type": "file_contains",
+      "name": "marker_content",
+      "path": "evals/results/marker.txt",
+      "text": "DETERMINISTIC-EVAL",
+      "when": "after"
+    }
+  ],
+  "success_criteria": [
+    "Pinned baseline check passes.",
+    "Marker content grader passes.",
+    "No out-of-scope files are changed."
+  ]
+}

@@ -91,14 +91,14 @@ Match task to the agent whose domain covers the work. See IT Leader prompt for f
 
 | Task type | Agent | When |
 |-----------|-------|------|
-| UI component | `@designer` then `@frontend-nuxt` / `@frontend-react` | Design first, then implement |
-| API endpoint | `@node-developer` / `@ci3` / `@laravel` / `@java-developer` / `@go-developer` | By backend stack |
-| Database schema | `@database` | Schema, migration, index |
-| Mobile UI | `@flutter` / `@android` | Per platform |
-| Code review | `@reviewer` or language-specific reviewer | After implementation |
-| Security | `@security-reviewer` | Auth, payments, PII, file upload |
-| DevOps | `@devops` | CI/CD, deploy, infra |
-| Agent system | `@agent-engineer` | Only for building AI agents, not development orchestration |
+| UI component | `@product-designer` then `@software-engineer` | Design first, then implement with the relevant installed technology skill |
+| API endpoint | `@software-engineer` | Use the repository's backend stack and relevant installed skill |
+| Database schema | `@software-architect` then `@software-engineer` | Agree schema and interfaces before implementation |
+| Mobile UI | `@software-engineer` | Use the relevant installed platform skill |
+| Code review | `@code-reviewer` | After implementation |
+| Security | `@security-auditor` | Auth, payments, PII, file upload |
+| DevOps | `@devops-engineer` | CI/CD, deployment, infrastructure; approvals still apply |
+| Agent system | `@software-architect` then `@software-engineer` | Only for building AI agents, not development orchestration |
 
 ### 2. Scope & Out-of-Scope (CRITICAL)
 
@@ -213,27 +213,37 @@ If a subagent violates the contract (edits out-of-scope files, changes types wit
 2. The IT Leader reviews and decides: accept deviation, revert, or re-delegate
 3. If intentional, add reasoning to agentmemory as a learned convention
 
+## Workflow Modes
+
+Use the orchestration modes defined by the primary coordinator:
+
+- **Quick:** one owner handles a small, clear, low-risk task directly.
+- **Standard:** one implementation owner for a scoped feature, with review or QA based on risk.
+- **Full Team:** sequence only relevant roles for cross-component or material architecture work.
+- **Incident:** contain active production, security, or data-integrity impact first; avoid redesign during response.
+
+Do not delegate to fill out a mode. Use the smallest set of existing agents that can meet the acceptance criteria.
+
 ## Sequential Delegation (Chaining)
 
-When subagent B's work depends on subagent A's output:
+When a task depends on another task's output, sequence owners from the actual agent roster:
 
 ```markdown
 ## DELEGATION CONTRACT — Chain
 
 ### Chain Sequence
-1. @database → Create schema + migration (DB-001)
-2. @node-developer → Build API endpoints (BE-001, depends on DB-001)  
-3. @frontend-nuxt → Build UI (FE-001, depends on BE-001)
+1. `software-architect` → Define schema and API contract (ARCH-001)
+2. `software-engineer` → Implement the agreed API (BE-001, depends on ARCH-001)
+3. `qa-engineer` → Verify acceptance criteria (QA-001, depends on BE-001)
 
 ### Shared Contracts
-API contract: {swagger/openapi reference or inline types}
+API contract: {OpenAPI reference or inline types}
 
 ### Handoff Format
-Each subagent's output becomes the Input Interface for the next.
-The IT Leader runs each delegation sequentially, not in parallel.
+Return task/status, files changed, decisions, exact checks and observed results, limitations, and follow-ups. The coordinator records the evidence before the next dependent task starts.
 ```
 
-**Chain Rule:** Do NOT delegate parallel work when subagents share interfaces or data dependencies. Use chaining instead. Parallel delegation is only safe when agents work on entirely independent subsystems with no shared types.
+**Chain Rule:** Do NOT delegate parallel work when owners share interfaces or data dependencies. Use chaining instead. Parallel work is only safe for independent tasks with disjoint files/interfaces.
 
 ## Parallel Delegation Safety Check
 

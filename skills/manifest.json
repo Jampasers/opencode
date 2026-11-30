@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "default_profile": "full",
+  "profiles": {
+    "core": {
+      "skills": [
+        "agent-task-workflow", "agent-delegation-contract", "agent-communication", "agent-session-workflow",
+        "api-design", "architecture-decision-records", "code-review-workflow", "coding-standards",
+        "database-migrations", "error-handling", "intent-driven-development",
+        "ponytail", "python-patterns", "python-testing", "security-review"
+      ]
+    },
+    "extended": { "all_except": ["core", "heavy"] },
+    "heavy": {
+      "skills": [
+        "anidoodle", "apple-design", "blender-web-pipeline", "frontend-slides", "ppt-master",
+        "video-demo", "babylonjs-engine", "threejs-webgl", "react-three-fiber",
+        "aframe-webxr", "pixijs-2d", "playcanvas-engine", "spline-interactive", "rive-interactive",
+        "lightweight-3d-effects", "substance-3d-texturing", "lottie-animations", "animejs"
+      ]
+    },
+    "full": { "all": true },
+    "custom": { "skills": [] }
+  },
+  "metadata_policy": {
+    "id_source": "skill_directory_name",
+    "path_template": "{id}/SKILL.md",
+    "required_files": ["SKILL.md"],
+    "category_source": "SKILL.md frontmatter; absent=unclassified",
+    "profile_membership_source": "profiles",
+    "dependencies_source": "SKILL.md frontmatter",
+    "provenance": "repository",
+    "required_default": false,
+    "unknown_license": "unverified",
+    "unknown_dependencies": "none_declared"
+  }
+}

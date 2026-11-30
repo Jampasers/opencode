@@ -1,5 +1,8 @@
 # Global Rules (all repos)
 
+## Response language
+- Always respond in Indonesian, including explanations, status updates, and questions, unless the user explicitly requests another language.
+
 ## Environment — Windows / PowerShell 5.1
 - ExecutionPolicy blocks `.ps1` shims: run `opencode`, `npm`, `vercel`, etc. via `cmd /c "<cmd>"` (e.g. `cmd /c "npm --version"`).
 - Chain commands with `cmd1; if ($?) { cmd2 }` — `&&` is not supported in PowerShell 5.1.

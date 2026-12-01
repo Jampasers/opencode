@@ -113,8 +113,13 @@ file.
 | Server | Type | Configuration |
 | ------ | ---- | ------------- |
 | `playwright` | local | `cmd /c npx -y @playwright/mcp@0.0.83 --headless` |
+| `framelens` | local | `cmd /c npx -y framelens@2.3.0` |
 | `codebase-memory-mcp` | local | `cmd /c codebase-memory-mcp` (npm-installed CLI, pinned `0.12.1` by setup — fully portable, no absolute paths) |
 | `firecrawl` | remote | `https://mcp.firecrawl.dev/v2/mcp` |
+
+### Animation reference workflow
+
+Use the `animation-reference` skill when the user supplies a video or animation website as a reference. The workflow combines Frame Lens measurements with Playwright inspection, produces implementation-ready motion specs, and supports render-vs-reference QA. Frame Lens 2.3.0 runs locally via npm and its local analysis does not require an API key.
 
 ## Plugins (pinned for reproducibility)
 

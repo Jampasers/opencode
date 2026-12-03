@@ -562,10 +562,10 @@ Ok "required files present"
 $null = Get-Content -LiteralPath (Join-Path $valDir 'tui.json') -Raw | ConvertFrom-Json
 Ok "tui.json parses"
 
-$rawJsonc = Get-Content -LiteralPath (Join-Path $valDir 'opencode.jsonc') -Raw
+$rawJsonc = Get-Content -LiteralPath (Join-Path $RepoRoot 'opencode.jsonc') -Raw
 $stripped = [regex]::Replace($rawJsonc, '(?m)^\s*//.*$', '')
 $config = $stripped | ConvertFrom-Json
-Ok "opencode.jsonc parses (line comments stripped)"
+Ok "repository opencode.jsonc parses (line comments stripped)"
 if ($config.default_agent -ne 'engineering-director') { throw "validation failed: default_agent must be engineering-director" }
 if (-not (Test-Path -LiteralPath (Join-Path $valDir "agents\$($config.default_agent).md"))) { throw "validation failed: default agent file missing: $($config.default_agent)" }
 Ok "default agent $($config.default_agent) present"

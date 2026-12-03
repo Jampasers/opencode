@@ -112,7 +112,7 @@ function Copy-ManagedTree([string]$Source, [string]$Destination, [switch]$Manage
             $fullRoot = [IO.Path]::GetFullPath($Destination).TrimEnd([char[]]"\\/") + [IO.Path]::DirectorySeparatorChar
             if ($fullParent -ne [IO.Path]::GetFullPath($Destination) -and -not $fullParent.StartsWith($fullRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "destination escaped skill root: $target" }
             $current = [IO.Path]::GetFullPath($Destination)
-            foreach ($part in $fullParent.Substring($current.TrimEnd([char[]]"\\/").Length).TrimStart('\\', '/') -split '[\\/]') {
+            foreach ($part in $fullParent.Substring($current.TrimEnd([char[]]"\\/").Length).TrimStart('\', '/') -split '[\\/]') {
                 if (-not $part) { continue }
                 $current = Join-Path $current $part
                 if ((Test-Path -LiteralPath $current) -and ((Get-Item -LiteralPath $current -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "symlink path rejected: $current" }

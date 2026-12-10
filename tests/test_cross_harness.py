@@ -10,9 +10,9 @@ class CrossHarnessContractTests(unittest.TestCase):
         self.assertTrue(path.is_file())
         text = path.read_text(encoding="utf-8").lower()
         for token in (
-            "codex", ".codex", ".agents\skills",
-            "claude", ".claude", "claude.md", ".claude\agents",
-            "antigravity", ".gemini", "config\skills", "config\agents",
+            "codex", ".codex", ".agents/skills",
+            "claude", ".claude", "claude.md", ".claude/agents",
+            "antigravity", ".gemini", "config/skills", "config/agents",
             "-scope", "-dryrun", "-resolveconflicts",
         ):
             self.assertIn(token.lower(), text, token)

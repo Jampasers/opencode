@@ -13,6 +13,16 @@
 - Destructive or irreversible actions (force-push, reset --hard, publish, prod migrations, deleting data) require explicit user confirmation first — even when tooling does not prompt.
 - Before committing: run the project's lint/typecheck/test commands from its AGENTS.md or package.json.
 
+## Cross-harness portability
+
+This repository keeps AGENTS.md, skills/*/SKILL.md, and agents/*.md as the canonical shared contracts across supported coding harnesses.
+
+- Codex CLI consumes the shared AGENTS.md instructions and portable Agent Skills installed under ~/.agents/skills.
+- Claude Code can consume AGENTS.md in a repository; scripts/setup-harnesses.ps1 also projects the global instructions to ~/.claude/CLAUDE.md, skills to ~/.claude/skills, and role adapters to ~/.claude/agents.
+- Antigravity CLI discovers AGENTS.md, skills, and custom agents from its documented global/workspace customization folders; the cross-harness installer projects the shared catalog there.
+- OpenCode mode and permission frontmatter is host-specific. Do not describe those fields as portable enforcement in shared skills. Other harnesses must use their own native permission/settings systems.
+- Provider credentials, API keys, OAuth tokens, and model routing are not copied automatically between harnesses.
+
 ## Workflow
 - Project-level `AGENTS.md` and README override this file on stack details.
 - Start non-trivial work with the `brainstorming` / `writing-plans` skills; run verification before claiming work is done.

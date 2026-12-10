@@ -114,11 +114,11 @@ function Write-SafeText([string]$Path, [string]$Content) {
         }
     }
     $parent = Split-Path -Parent $Path
-    New-Item -ItemType Directory -Path $parent -Force | Out-Null
     if ($DryRun) {
         Plan "write $Path"
         return
     }
+    New-Item -ItemType Directory -Path $parent -Force | Out-Null
     [IO.File]::WriteAllText($Path, $Content, (New-Object Text.UTF8Encoding($false)))
     Ok "wrote $Path"
 }
@@ -301,7 +301,7 @@ function Install-UserScope([string[]]$SelectedHarnesses, [string[]]$SkillNames) 
         $claudeAgents = Join-Path $claudeRoot 'agents'
         foreach ($source in Get-ChildItem -LiteralPath $agentRoot -Filter '*.md') {
             $target = Join-Path $claudeAgents $source.Name
-            if (Test-Path -LiteralPath $target -and -not $ResolveConflicts) {
+            if ((Test-Path -LiteralPath $target) -and -not $ResolveConflicts) {
                 Warn "Claude agent collision skipped: $target"
                 continue
             }
@@ -323,7 +323,7 @@ function Install-UserScope([string[]]$SelectedHarnesses, [string[]]$SkillNames) 
         $agAgents = Join-Path $configRoot 'agents'
         foreach ($source in Get-ChildItem -LiteralPath $agentRoot -Filter '*.md') {
             $target = Join-Path $agAgents $source.Name
-            if (Test-Path -LiteralPath $target -and -not $ResolveConflicts) {
+            if ((Test-Path -LiteralPath $target) -and -not $ResolveConflicts) {
                 Warn "Antigravity agent collision skipped: $target"
                 continue
             }
@@ -353,7 +353,7 @@ function Install-ProjectScope([string[]]$SelectedHarnesses, [string[]]$SkillName
     if ('antigravity' -in $SelectedHarnesses) {
         foreach ($source in Get-ChildItem -LiteralPath $agentRoot -Filter '*.md') {
             $target = Join-Path $sharedAgentTarget $source.Name
-            if (Test-Path -LiteralPath $target -and -not $ResolveConflicts) {
+            if ((Test-Path -LiteralPath $target) -and -not $ResolveConflicts) {
                 Warn "Antigravity project agent collision skipped: $target"
                 continue
             }
@@ -369,7 +369,7 @@ function Install-ProjectScope([string[]]$SelectedHarnesses, [string[]]$SkillName
         Copy-SkillSet $claudeSkillTarget $SkillNames
         foreach ($source in Get-ChildItem -LiteralPath $agentRoot -Filter '*.md') {
             $target = Join-Path $claudeAgentTarget $source.Name
-            if (Test-Path -LiteralPath $target -and -not $ResolveConflicts) {
+            if ((Test-Path -LiteralPath $target) -and -not $ResolveConflicts) {
                 Warn "Claude project agent collision skipped: $target"
                 continue
             }

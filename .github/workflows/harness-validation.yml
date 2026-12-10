@@ -44,7 +44,7 @@ jobs:
       - name: Validate PowerShell scripts
         shell: powershell
         run: |
-          $scripts = @('scripts/setup.ps1', 'scripts/sync.ps1', 'tests/windows-smoke.ps1')
+          $scripts = @('scripts/setup.ps1', 'scripts/setup-harnesses.ps1', 'scripts/sync.ps1', 'tests/windows-smoke.ps1')
           foreach ($script in $scripts) {
             $tokens = $null
             $errors = $null

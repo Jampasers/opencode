@@ -1,0 +1,41 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class CrossHarnessContractTests(unittest.TestCase):
+    def test_cross_harness_setup_script_exists_and_covers_supported_hosts(self):
+        path = ROOT / "scripts" / "setup-harnesses.ps1"
+        self.assertTrue(path.is_file())
+        text = path.read_text(encoding="utf-8").lower()
+        for token in (
+            "codex", ".codex", ".agents\skills",
+            "claude", ".claude", "claude.md", ".claude\agents",
+            "antigravity", ".gemini", "config\skills", "config\agents",
+            "-scope", "-dryrun", "-resolveconflicts",
+        ):
+            self.assertIn(token.lower(), text, token)
+
+    def test_shared_skill_and_instruction_contract_is_documented(self):
+        docs = (ROOT / "docs" / "harnesses.md").read_text(encoding="utf-8").lower()
+        for token in (
+            "agents.md", "skil", "codex cli", "claude code",
+            "antigravity cli", "permission", "mcp", "provider",
+        ):
+            self.assertIn(token, docs, token)
+
+    def test_cross_harness_does_not_replace_opencode_native_config(self):
+        text = (ROOT / "scripts" / "setup-harnesses.ps1").read_text(encoding="utf-8")
+        self.assertIn("Jampasers/opencode", text)
+        self.assertIn("No secrets or provider credentials were written.", text)
+        self.assertIn("Write-SafeText", text)
+        self.assertIn("Copy-SkillSet", text)
+
+    def test_root_agents_remains_the_canonical_instruction_source(self):
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("Cross-harness portability", agents)
+        self.assertIn("OpenCode", agents)
+        self.assertIn("Codex", agents)
+        self.assertIn("Claude Code", agents)
+        self.assertIn("Antigravity", agents)

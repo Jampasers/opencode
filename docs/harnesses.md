@@ -1,0 +1,70 @@
+# Cross-Harness Support
+
+This repository is the source of truth for a portable DANKASTUR engineering environment. OpenCode remains the primary native configuration, while the same skills and role catalog can be projected into Codex CLI, Claude Code, and Antigravity CLI.
+
+## What is shared
+
+- `AGENTS.md` is the canonical instruction set.
+- `skills/<name>/SKILL.md` is the canonical reusable workflow format.
+- `agents/<name>.md` is the canonical specialist-role catalog.
+- Model/provider credentials are not copied between harnesses.
+
+## Harness mapping
+
+| Harness | User instructions | User skills | User custom agents |
+| --- | --- | --- | --- |
+| Codex CLI | `~/.codex/AGENTS.md` | `~/.agents/skills/` | No host-specific adapter is generated; use Codex's native agent mechanisms |
+| Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/` | `~/.claude/agents/` |
+| Antigravity CLI | `~/.gemini/AGENTS.md` | `~/.gemini/config/skills/` | `~/.gemini/config/agents/` |
+
+Antigravity also discovers project customizations from `.agents/`, while Claude Code discovers project subagents from `.claude/agents/`. The installer supports these locations with `-Scope project`.
+
+## Install
+
+Run the existing OpenCode setup first:
+
+```powershell
+.\scripts\setup.ps1
+```
+
+Then install the shared environment for all three harnesses:
+
+```powershell
+.\scripts\setup-harnesses.ps1
+```
+
+Preview without writing files:
+
+```powershell
+.\scripts\setup-harnesses.ps1 -DryRun
+```
+
+Use a smaller skill profile:
+
+```powershell
+.\scripts\setup-harnesses.ps1 -SkillProfile core
+```
+
+Install project-scoped skills and role adapters instead:
+
+```powershell
+.\scripts\setup-harnesses.ps1 -Scope project -ProjectPath .
+```
+
+## Permission boundary
+
+OpenCode's `mode` and `permission` frontmatter is OpenCode-specific. The adapter generator converts the useful role identity and prompt into Claude/Antigravity custom agents, but it does **not** claim that OpenCode's shell/edit policy is enforced by those other hosts.
+
+Use each harness's native permission/settings system for approval gates. The shared instructions still require explicit approval for destructive, irreversible, credential, financial, and production actions.
+
+## MCP and provider configuration
+
+The current OpenCode MCP/provider setup is intentionally not copied blindly. MCP configuration syntax and permission semantics are host-specific, and the 9Router provider is an OpenCode configuration rather than a universal model setting.
+
+The cross-harness installer therefore prepares instructions, skills, and role adapters only. This avoids silently changing credentials, model routing, or network access in another CLI.
+
+## Safe re-runs
+
+Existing user files and unmanaged skill directories are preserved by default. Use `-ResolveConflicts` only after reviewing the files that will be replaced.
+
+The installer never writes API keys, OAuth tokens, or provider secrets.

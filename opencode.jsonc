@@ -20,6 +20,11 @@
       },
       "models": {
         "guwehj": {
+          "attachment": true,
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
           "capabilities": {
             "input": ["text", "image"],
             "output": ["text"]

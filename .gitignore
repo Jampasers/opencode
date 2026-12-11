@@ -24,3 +24,6 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .DS_Store
+
+# Roblox avatar MCP local state.
+renders/

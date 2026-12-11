@@ -155,6 +155,7 @@ The optional base-avatar helper prefers the current v4 avatar endpoint and falls
 | `framelens` | local | `cmd /c npx -y framelens@2.3.0` |
 | `codebase-memory-mcp` | local | `cmd /c codebase-memory-mcp` (npm-installed CLI, pinned `0.12.1` by setup — fully portable, no absolute paths) |
 | `firecrawl` | remote | `https://mcp.firecrawl.dev/v2/mcp` |
+| `roblox-avatar` | local | `node tools/roblox-avatar-mcp.js` + `ROBLOX_COOKIE` environment substitution |
 
 ### Animation reference workflow
 

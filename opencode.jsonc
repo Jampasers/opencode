@@ -17,6 +17,19 @@
         "apiKey": "{env:ROUTER_API_KEY}",
         "cache": true,
         "discoveryTimeout": 60000
+      },
+      "models": {
+        "guwehj": {
+          "attachment": true,
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "capabilities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        }
       }
     }
   },
@@ -152,6 +165,14 @@
       "type": "remote",
       "url": "https://mcp.firecrawl.dev/v2/mcp",
       "enabled": true
+    },
+    "roblox-avatar": {
+      "type": "local",
+      "enabled": true,
+      "command": ["node", "tools/roblox-avatar-mcp.js"],
+      "environment": {
+        "ROBLOX_COOKIE": "{env:ROBLOX_COOKIE}"
+      }
     }
   }
 }

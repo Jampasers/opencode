@@ -134,6 +134,19 @@ file.
 | apiKey | `{env:ROUTER_API_KEY}` |
 | model | `9router-local/guwehj` |
 
+## Roblox catalog + avatar try-on MCP
+
+The repository includes a local stdio MCP server at tools/roblox-avatar-mcp.js. It searches the real Roblox Marketplace, can read a base avatar, and renders try-on previews as MCP image content for visual QA. Debug PNGs are stored under renders/ and are gitignored.
+
+Setup:
+
+1. Run npm ci.
+2. For authenticated rendering, set ROBLOX_COOKIE in the environment from an alt/dummy Roblox account (for example, `setx ROBLOX_COOKIE "..."` on Windows, then open a new terminal). Catalog search works without it. `.env.example` documents the variable but is not loaded as a secret by the repository.
+3. Start OpenCode with this repository configuration; roblox-avatar is registered automatically in opencode.jsonc.
+4. Use the roblox-avatar-stylist skill for outfit recommendations. It requires real catalog verification, budget enforcement, try-on rendering, visual clipping/color QA, and iteration before finalizing.
+
+The optional base-avatar helper prefers the current v4 avatar endpoint and falls back to the requested legacy v1 route when necessary.
+
 ## MCP servers
 
 | Server | Type | Configuration |
@@ -142,6 +155,7 @@ file.
 | `framelens` | local | `cmd /c npx -y framelens@2.3.0` |
 | `codebase-memory-mcp` | local | `cmd /c codebase-memory-mcp` (npm-installed CLI, pinned `0.12.1` by setup — fully portable, no absolute paths) |
 | `firecrawl` | remote | `https://mcp.firecrawl.dev/v2/mcp` |
+| `roblox-avatar` | local | `node tools/roblox-avatar-mcp.js` + `ROBLOX_COOKIE` environment substitution |
 
 ### Animation reference workflow
 
@@ -162,6 +176,7 @@ setup and resolves the `codebase-memory-mcp` CLI from `PATH`.
 
 ```
 opencode.jsonc        main OpenCode config (provider, plugins, MCP, permissions)
+tools/roblox-avatar-mcp.js  Roblox Marketplace search + avatar try-on MCP
 tui.json              TUI keybinds, mouse off
 AGENTS.md             global agent instructions
 agents/               primary Engineering Director plus product, engineering, academic, and codebase-memory specialists (see docs/agents.md)

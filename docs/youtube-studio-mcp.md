@@ -65,11 +65,19 @@ notes that a channel manager account may not be sufficient for Analytics data.
 %USERPROFILE%\.youtube-mcp\client_secret.json
 ~~~
 
-The upstream package requests YouTube read and write scopes, including upload,
-channel management, comments, and monetary analytics. Review the permission
-screen before consenting. The package does not currently expose a read-only
-scope profile, so authorizing it grants broader access than analytics-only
-reading.
+The upstream package currently requests these OAuth scopes:
+
+- https://www.googleapis.com/auth/youtube.readonly
+- https://www.googleapis.com/auth/youtube
+- https://www.googleapis.com/auth/youtube.upload
+- https://www.googleapis.com/auth/youtube.force-ssl
+- https://www.googleapis.com/auth/yt-analytics.readonly
+- https://www.googleapis.com/auth/yt-analytics-monetary.readonly
+
+If Google Auth Platform asks you to declare scopes under Data Access, add the
+scopes required by the package. Review the permission screen before consenting.
+The package does not currently expose a read-only scope profile, so authorizing
+it grants broader access than analytics-only reading.
 
 Google OAuth apps left in Testing status can have refresh tokens expire after
 seven days when using scopes beyond basic identity. A stable long-term setup
@@ -211,7 +219,7 @@ If Claude cannot connect:
 - The HTTP bridge binds to loopback only. Do not change it to 0.0.0.0 or expose port 8000 directly.
 - The bridge disables the MCP SDK's static Host allowlist because a Quick Tunnel hostname is randomly generated. Bearer authentication is therefore mandatory, and Cloudflare Tunnel is the intended ingress.
 - The upstream package includes write-capable tools. Treat uploads, edits, deletions, comments, and playlist changes as consequential actions; require explicit user instruction and review before invoking them.
-- Google API quota applies. The upstream project documents 10,000 default YouTube Data API quota units per day, with higher costs for search and video upload.
+- YouTube API quota applies. Check the quota assigned to this Google Cloud project; search and upload operations can consume substantially more quota than basic reads.
 
 ## Updating or removing
 

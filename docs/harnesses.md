@@ -1,6 +1,6 @@
 # Cross-Harness Support
 
-This repository is the source of truth for a portable DANKASTUR engineering environment. OpenCode remains the primary native configuration, while the same skills and role catalog can be projected into Codex CLI, Claude Code, and Antigravity CLI.
+This repository is the source of truth for a portable DANKASTUR engineering environment. OpenCode remains the primary native configuration. The setup selector can install OpenCode itself or project the shared instructions, skills, and role catalog into Codex CLI, Claude Code, and Antigravity CLI.
 
 ## What is shared
 
@@ -13,6 +13,7 @@ This repository is the source of truth for a portable DANKASTUR engineering envi
 
 | Harness | User instructions | User skills | User custom agents |
 | --- | --- | --- | --- |
+| OpenCode | `~/.config/opencode/AGENTS.md` | `~/.agents/skills/` | `~/.config/opencode/agents/` |
 | Codex CLI | `~/.codex/AGENTS.md` | `~/.agents/skills/` | No host-specific adapter is generated; use Codex's native agent mechanisms |
 | Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills/` | `~/.claude/agents/` |
 | Antigravity CLI | `~/.gemini/AGENTS.md` | `~/.gemini/config/skills/` | `~/.gemini/config/agents/` |
@@ -21,17 +22,21 @@ Antigravity also discovers project customizations from `.agents/`, while Claude 
 
 ## Install
 
-Run the existing OpenCode setup first:
-
-```powershell
-.\scripts\setup.ps1
-```
-
-Then install the shared environment for all three harnesses:
+Run the selector. With no arguments it presents a multi-select menu for OpenCode, Codex, Claude Code, and Antigravity:
 
 ```powershell
 .\scripts\setup-harnesses.ps1
 ```
+
+Choose specific targets from the command line for repeatable/non-interactive use:
+
+```powershell
+.\scripts\setup-harnesses.ps1 -Harnesses opencode,codex -SkillProfile core
+.\scripts\setup-harnesses.ps1 -Harnesses claude,antigravity -SkillProfile core
+.\scripts\setup-harnesses.ps1 -Harnesses all -DryRun
+```
+
+Selecting `opencode` invokes the native `scripts/setup.ps1` bootstrap, including its pinned tooling/plugin checks. It is a user/global setup; project scope is not supported for OpenCode by this selector.
 
 Preview without writing files:
 
@@ -39,10 +44,10 @@ Preview without writing files:
 .\scripts\setup-harnesses.ps1 -DryRun
 ```
 
-Use a smaller skill profile:
+Use a smaller skill profile with any selected targets:
 
 ```powershell
-.\scripts\setup-harnesses.ps1 -SkillProfile core
+.\scripts\setup-harnesses.ps1 -Harnesses codex,claude -SkillProfile core
 ```
 
 Install project-scoped skills and role adapters instead:

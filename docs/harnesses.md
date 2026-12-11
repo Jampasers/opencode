@@ -68,6 +68,17 @@ The current OpenCode MCP/provider setup is intentionally not copied blindly. MCP
 
 For Codex, Claude Code, and Antigravity, the cross-harness installer prepares instructions, skills, and role adapters only. The optional OpenCode target delegates to the repository's native setup script. This avoids silently copying credentials, model routing, or permission settings from OpenCode into another CLI.
 
+## YouTube Studio MCP
+
+YouTube Studio is an optional, separately installed integration:
+
+- OpenCode uses the upstream package as a local STDIO MCP server. Run `scripts/setup-youtube-mcp.ps1` to install it and add the global OpenCode entry.
+- Claude Web cannot reach a local STDIO process. It requires the repository's authenticated Streamable HTTP bridge plus a public HTTPS tunnel. Follow [docs/youtube-studio-mcp.md](youtube-studio-mcp.md).
+- The generic harness selector does not copy the YouTube MCP credentials or remote endpoint into other harnesses.
+- Google OAuth client credentials, Google access tokens, and the remote Bearer token remain under the user's profile in `%USERPROFILE%\\.youtube-mcp`; they are never checked into Git.
+
+Claude's remote custom connector calls the configured endpoint from Anthropic's cloud, so the endpoint must be publicly reachable. The bridge binds to loopback and requires a fixed Bearer token; Cloudflare Tunnel is the documented ingress for local testing.
+
 ## Safe re-runs
 
 Existing user files and unmanaged skill directories are preserved by default. Use `-ResolveConflicts` only after reviewing the files that will be replaced.

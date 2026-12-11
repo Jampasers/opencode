@@ -157,6 +157,9 @@ The optional base-avatar helper prefers the current v4 avatar endpoint and falls
 | `codebase-memory-mcp` | local | `cmd /c codebase-memory-mcp` (npm-installed CLI, pinned `0.12.1` by setup — fully portable, no absolute paths) |
 | `firecrawl` | remote | `https://mcp.firecrawl.dev/v2/mcp` |
 | `roblox-avatar` | local | `node tools/roblox-avatar-mcp.js` + `ROBLOX_COOKIE` environment substitution |
+| `youtube-studio` | optional local STDIO + remote HTTP bridge | `scripts/setup-youtube-mcp.ps1` (see `docs/youtube-studio-mcp.md`) |
+
+YouTube Studio MCP is optional and is not started by the base setup. Run `scripts/setup-youtube-mcp.ps1` to install the upstream package and register its local STDIO server in OpenCode. For Claude Web, run the separate authenticated Streamable HTTP bridge and Cloudflare Tunnel described in [docs/youtube-studio-mcp.md](docs/youtube-studio-mcp.md). OAuth files and the remote Bearer token stay outside the repository. The upstream package is third-party and Alpha; review its requested write permissions before authorizing it.
 
 ### Animation reference workflow
 
@@ -178,18 +181,23 @@ setup and resolves the `codebase-memory-mcp` CLI from `PATH`.
 ```
 opencode.jsonc        main OpenCode config (provider, plugins, MCP, permissions)
 tools/roblox-avatar-mcp.js  Roblox Marketplace search + avatar try-on MCP
+youtube_remote_mcp.py    authenticated YouTube MCP Streamable HTTP bridge for Claude Web
 tui.json              TUI keybinds, mouse off
 AGENTS.md             global agent instructions
 agents/               primary Engineering Director plus product, engineering, academic, and codebase-memory specialists (see docs/agents.md)
 plugins/              cbm-augment.ts (local plugin)
 skills/               shared skill library (installed to ~/.agents/skills)
 scripts/setup.ps1     OpenCode bootstrap script
+scripts/setup-youtube-mcp.ps1 optional YouTube Studio MCP installer
+scripts/start-youtube-remote.ps1 start the Claude Web remote bridge
 scripts/setup-harnesses.ps1  Codex/Claude/Antigravity adapter installer
 scripts/sync.ps1      pull live edits back into the repo (live -> repo)
 setup.ps1 / setup.cmd backward-compatible entry points (setup.cmd is double-click friendly)
 package.json          @opencode-ai/plugin 1.19.5 for the local plugin
 package-lock.json     deterministic dependency lock
 docs/harnesses.md      cross-harness mappings and boundaries
+docs/youtube-studio-mcp.md YouTube Studio MCP setup for OpenCode and Claude Web
+skills/youtube-studio/  YouTube analytics and channel-management workflow
 docs/superpowers/     design notes for this setup
 ```
 

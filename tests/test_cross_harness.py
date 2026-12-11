@@ -30,7 +30,7 @@ class CrossHarnessContractTests(unittest.TestCase):
         for token in (
             "'opencode'", "resolve-harnessselection", "select setup targets",
             "numbermap", "'codex'", "'claude'", "'antigravity'",
-            "install-opencode", "scripts\\\\setup.ps1",
+            "install-opencode", r"scripts\setup.ps1",
         ):
             self.assertIn(token, text, token)
 

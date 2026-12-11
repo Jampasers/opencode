@@ -103,7 +103,12 @@ server.tool("search_roblox_catalog","Search real Roblox Marketplace avatar items
   try {
     const params = new URLSearchParams({Keyword:keyword,Limit:String(limit),SortType:"0",SortAggregation:"5"});
     const categoryId = category == null ? 11 : (typeof category === "number" ? category : Number(category));
-    if (Number.isInteger(categoryId)) params.set("Category",String(categoryId));
+    if (Number.isInteger(categoryId)) {
+      params.set("Category",String(categoryId));
+    } else if (category != null) {
+      const categoryAsSubcategory = resolveSubcategory(category);
+      if (categoryAsSubcategory != null) params.set("Subcategory",String(categoryAsSubcategory));
+    }
     const subcategoryId = resolveSubcategory(subcategory); if (subcategoryId != null) params.set("Subcategory",String(subcategoryId));
     if (maxPrice != null) params.set("MaxPrice",String(maxPrice));
     const data = await fetchJson(CATALOG_URL + "?" + params);

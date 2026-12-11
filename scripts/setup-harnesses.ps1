@@ -3,6 +3,7 @@
 Cross-harness setup for the shared DANKASTUR agent environment.
 
 Supported harnesses:
+  - OpenCode
   - Codex CLI
   - Claude Code
   - Antigravity CLI
@@ -500,6 +501,7 @@ Ok "resolved $($skillNames.Count) skills"
 Step 'Harness availability'
 foreach ($harness in $selectedHarnesses) {
     $commandName = switch ($harness) {
+        'opencode' { 'opencode' }
         'codex' { 'codex' }
         'claude' { 'claude' }
         'antigravity' { 'agy' }
@@ -507,6 +509,8 @@ foreach ($harness in $selectedHarnesses) {
     $command = Get-Command $commandName -ErrorAction SilentlyContinue
     if ($command) {
         Ok "$harness CLI detected: $($command.Source)"
+    } elseif ($harness -eq 'opencode') {
+        Warn 'OpenCode CLI not detected; the selected native setup will install it.'
     } else {
         Warn "$harness CLI not detected; installer only prepares configuration and skills"
     }

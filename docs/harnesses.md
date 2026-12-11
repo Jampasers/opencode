@@ -66,7 +66,7 @@ Use each harness's native permission/settings system for approval gates. The sha
 
 The current OpenCode MCP/provider setup is intentionally not copied blindly. MCP configuration syntax and permission semantics are host-specific, and the 9Router provider is an OpenCode configuration rather than a universal model setting.
 
-The cross-harness installer therefore prepares instructions, skills, and role adapters only. This avoids silently changing credentials, model routing, or network access in another CLI.
+For Codex, Claude Code, and Antigravity, the cross-harness installer prepares instructions, skills, and role adapters only. The optional OpenCode target delegates to the repository's native setup script. This avoids silently copying credentials, model routing, or permission settings from OpenCode into another CLI.
 
 ## Safe re-runs
 

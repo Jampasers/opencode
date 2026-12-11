@@ -1,3 +1,4 @@
+import re
 import unittest
 from pathlib import Path
 
@@ -8,7 +9,7 @@ class CrossHarnessContractTests(unittest.TestCase):
     def test_cross_harness_setup_script_exists_and_covers_supported_hosts(self):
         path = ROOT / "scripts" / "setup-harnesses.ps1"
         self.assertTrue(path.is_file())
-        text = path.read_text(encoding="utf-8").lower()
+        text = re.sub(r"\\+", r"\\", path.read_text(encoding="utf-8").lower())
         for token in (
             "codex", ".codex",
             "claude", ".claude", "claude.md",

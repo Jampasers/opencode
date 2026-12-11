@@ -79,12 +79,19 @@ assume that merely changing the status removes Google's verification rules.
 
 ## 3. Authorize the channel
 
-Restart OpenCode after setup. Open the MCP tool list and call youtube_auth once.
-A browser window opens on this PC. Sign in as the Google account that owns the
-channel and review/approve the requested scopes.
+After saving client_secret.json, run this command from PowerShell. It works
+even when you are setting up Claude Web without OpenCode:
 
-Then call youtube_auth_status and youtube_get_channel with mine enabled to
-confirm the connected account and channel.
+~~~powershell
+uv run --python 3.11 --no-project --with "youtube-studio-mcp==0.3.1" -- python -c "from youtube_mcp.server import auth; auth.authenticate(); print(auth.status())"
+~~~
+
+A browser window opens on this PC. Sign in as the Google account that owns the
+channel and review/approve the requested scopes. The command prints the local
+authentication status when the OAuth flow completes.
+
+When using OpenCode, restart it after setup and call youtube_auth_status and
+youtube_get_channel with mine enabled to confirm the connected account/channel.
 
 OAuth state is kept outside the repository:
 
@@ -219,3 +226,12 @@ youtube-studio-mcp if no other client needs it.
 To revoke Google access, use https://myaccount.google.com/permissions. Then
 delete local OAuth files from %USERPROFILE%\.youtube-mcp after confirming you
 no longer need them.
+
+## References
+
+- [Upstream YouTube MCP server](https://github.com/pauling-ai/youtube-mcp-server)
+- [Anthropic: custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+- [Anthropic: use connectors to extend Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities)
+- [Google: OAuth 2.0 for Google APIs](https://developers.google.com/identity/protocols/oauth2)
+- [uv CLI reference](https://docs.astral.sh/uv/reference/cli/)
+- [Cloudflare Quick Tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/)

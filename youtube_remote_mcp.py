@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 # Load the bridge secret before importing youtube_mcp.server: that module
 # constructs its OAuth client at import time.
 REMOTE_ENV = Path.home() / ".youtube-mcp" / "remote.env"
-load_dotenv(REMOTE_ENV, override=False)
+load_dotenv(REMOTE_ENV, override=True)
 
 from mcp.server.transport_security import TransportSecuritySettings  # noqa: E402
 from starlette.responses import JSONResponse  # noqa: E402

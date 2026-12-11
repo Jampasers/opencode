@@ -11,17 +11,19 @@ $RemoteEnvPath = Join-Path $McpHome 'remote.env'
 $ClientSecretPath = Join-Path $McpHome 'client_secret.json'
 
 $uv = Get-Command uv -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $uv) {
-    $candidate = Join-Path $env:USERPROFILE '.local\bin\uv.exe'
-    if (Test-Path -LiteralPath $candidate) {
-        $uvPath = $candidate
-    }
-    else {
-        throw 'uv was not found. Run scripts/setup-youtube-mcp.ps1 first, then reopen PowerShell.'
-    }
+if ($uv) {
+    $uvPath = $uv.Source
 }
 else {
-    $uvPath = $uv.Source
+    $candidates = @(
+        (Join-Path $env:USERPROFILE '.local\bin\uv.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\uv.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\uv\uv.exe')
+    )
+    $uvPath = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $uvPath) {
+        throw 'uv was not found. Run scripts/setup-youtube-mcp.ps1 first, then reopen PowerShell.'
+    }
 }
 
 if (-not (Test-Path -LiteralPath $RemoteEnvPath)) {

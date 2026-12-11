@@ -15,6 +15,7 @@ class YouTubeMcpIntegrationTests(unittest.TestCase):
         source = (ROOT / "youtube_remote_mcp.py").read_text(encoding="utf-8")
         self.assertIn("hmac.compare_digest", source)
         self.assertIn("YOUTUBE_MCP_ACCESS_TOKEN", source)
+        self.assertIn("override=True", source)
         self.assertIn("mcp.streamable_http_app()", source)
         self.assertIn("stateless_http = True", source)
 

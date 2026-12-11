@@ -141,7 +141,7 @@ The repository includes a local stdio MCP server at tools/roblox-avatar-mcp.js. 
 Setup:
 
 1. Run npm ci.
-2. For authenticated rendering, copy .env.example to .env and set ROBLOX_COOKIE from an alt/dummy Roblox account. Catalog search works without it.
+2. For authenticated rendering, set ROBLOX_COOKIE in the environment from an alt/dummy Roblox account (for example, `setx ROBLOX_COOKIE "..."` on Windows, then open a new terminal). Catalog search works without it. `.env.example` documents the variable but is not loaded as a secret by the repository.
 3. Start OpenCode with this repository configuration; roblox-avatar is registered automatically in opencode.jsonc.
 4. Use the roblox-avatar-stylist skill for outfit recommendations. It requires real catalog verification, budget enforcement, try-on rendering, visual clipping/color QA, and iteration before finalizing.
 

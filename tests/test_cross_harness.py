@@ -1,3 +1,4 @@
+import re
 import unittest
 from pathlib import Path
 
@@ -8,7 +9,7 @@ class CrossHarnessContractTests(unittest.TestCase):
     def test_cross_harness_setup_script_exists_and_covers_supported_hosts(self):
         path = ROOT / "scripts" / "setup-harnesses.ps1"
         self.assertTrue(path.is_file())
-        text = path.read_text(encoding="utf-8").lower()
+        text = re.sub(r"\\+", r"\\", path.read_text(encoding="utf-8").lower())
         for token in (
             "codex", ".codex",
             "claude", ".claude", "claude.md",
@@ -17,13 +18,23 @@ class CrossHarnessContractTests(unittest.TestCase):
         ):
             self.assertIn(token.lower(), text, token)
         for token in (
-            r".agents\\skills",
-            r".claude\\skills",
-            r".claude\\agents",
-            r"config\\skills",
-            r"config\\agents",
+            ".agents\\skills",
+            ".claude\\skills",
+            ".claude\\agents",
+            "$configroot",
+            "join-path $configroot 'skills'",
+            "join-path $configroot 'agents'",
         ):
             self.assertIn(token.lower(), text, token)
+
+    def test_interactive_selector_includes_opencode_and_other_harnesses(self):
+        text = (ROOT / "scripts" / "setup-harnesses.ps1").read_text(encoding="utf-8").lower()
+        for token in (
+            "'opencode'", "resolve-harnessselection", "select setup targets",
+            "numbermap", "'codex'", "'claude'", "'antigravity'",
+            "install-opencode", r"scripts\setup.ps1",
+        ):
+            self.assertIn(token, text, token)
 
     def test_shared_skill_and_instruction_contract_is_documented(self):
         docs = (ROOT / "docs" / "harnesses.md").read_text(encoding="utf-8").lower()

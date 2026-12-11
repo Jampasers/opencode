@@ -3,6 +3,7 @@
 Cross-harness setup for the shared DANKASTUR agent environment.
 
 Supported harnesses:
+  - OpenCode
   - Codex CLI
   - Claude Code
   - Antigravity CLI
@@ -13,14 +14,18 @@ model/provider credentials.
 
 Examples:
   .\scripts\setup-harnesses.ps1
-  .\scripts\setup-harnesses.ps1 -Harnesses codex,claude,antigravity -DryRun
+  .\scripts\setup-harnesses.ps1 -Harnesses opencode,codex -SkillProfile core
+  .\scripts\setup-harnesses.ps1 -Harnesses all -DryRun
   .\scripts\setup-harnesses.ps1 -Scope project -ProjectPath C:\work\my-app
   .\scripts\setup-harnesses.ps1 -SkillProfile core
+
+When -Harnesses is omitted, an interactive multi-select target menu is shown.
+The OpenCode target invokes the repository's native scripts/setup.ps1 installer.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('codex', 'claude', 'antigravity', 'all')]
-    [string[]]$Harnesses = @('codex', 'claude', 'antigravity'),
+    [ValidateSet('opencode', 'codex', 'claude', 'antigravity', 'all')]
+    [string[]]$Harnesses = @(),
     [ValidateSet('core', 'extended', 'heavy', 'full', 'custom')]
     [string]$SkillProfile = 'full',
     [string[]]$Skills = @(),
@@ -40,6 +45,58 @@ function Step([string]$Msg) { Say ''; Say "==> $Msg" Cyan }
 function Ok([string]$Msg) { Say "    [ok]   $Msg" Green }
 function Warn([string]$Msg) { Say "    [warn] $Msg" Yellow }
 function Plan([string]$Msg) { Say "    [plan] $Msg" Magenta }
+
+function Resolve-HarnessSelection([string[]]$Requested) {
+    $all = @('opencode', 'codex', 'claude', 'antigravity')
+    if ($Requested -contains 'all') { return $all }
+    if ($Requested.Count -gt 0) { return @($Requested | Select-Object -Unique) }
+
+    if ([Console]::IsInputRedirected) {
+        Warn 'No targets supplied in non-interactive mode; defaulting to all harnesses.'
+        return $all
+    }
+
+    Step 'Select setup targets'
+    Say '  [1] OpenCode       - native OpenCode config, tools, plugins and skills'
+    Say '  [2] Codex CLI      - shared instructions and skills'
+    Say '  [3] Claude Code    - instructions, skills and custom agents'
+    Say '  [4] Antigravity    - instructions, skills and custom agents'
+    Say '  [0] All targets' Cyan
+    Say 'Enter one or more choices separated by commas (example: 1,2).'
+
+    $numberMap = @{
+        '1' = 'opencode'
+        '2' = 'codex'
+        '3' = 'claude'
+        '4' = 'antigravity'
+    }
+    while ($true) {
+        $answer = (Read-Host 'Targets').Trim().ToLowerInvariant()
+        if (-not $answer) {
+            Warn 'Choose at least one target.'
+            continue
+        }
+        $tokens = @($answer -split '[,;\s]+' | Where-Object { $_ })
+        if ($tokens -contains '0' -or $tokens -contains 'all') { return $all }
+
+        $picked = New-Object System.Collections.ArrayList
+        $invalid = New-Object System.Collections.ArrayList
+        foreach ($token in $tokens) {
+            $target = if ($numberMap.ContainsKey($token)) { $numberMap[$token] } else { $token }
+            if ($target -notin $all) {
+                [void]$invalid.Add($token)
+            } elseif ($target -notin $picked) {
+                [void]$picked.Add($target)
+            }
+        }
+        if ($invalid.Count) {
+            Warn "Unknown target(s): $($invalid -join ', '). Use 1-4 or harness names."
+            continue
+        }
+        if ($picked.Count) { return @($picked) }
+        Warn 'Choose at least one target.'
+    }
+}
 
 function Get-SafeFiles([string]$Root) {
     if (-not (Test-Path -LiteralPath $Root)) { return @() }
@@ -249,7 +306,13 @@ function Copy-SkillSet([string]$Target, [string[]]$SkillNames) {
         }
     }
 
+    $total = $SkillNames.Count
+    $index = 0
     foreach ($skill in $SkillNames) {
+        $index++
+        if ($total -gt 0) {
+            Write-Progress -Activity "Syncing skills to $Target" -Status "$index of $total - $skill" -PercentComplete ([int](100 * $index / $total))
+        }
         $source = Join-Path $skillRoot $skill
         $destination = Join-Path $Target $skill
         if (Test-Path -LiteralPath $destination) {
@@ -270,6 +333,7 @@ function Copy-SkillSet([string]$Target, [string[]]$SkillNames) {
         $managed += $skill
     }
 
+    Write-Progress -Activity "Syncing skills to $Target" -Completed
     if (-not $DryRun) {
         $managed = @($managed | Sort-Object -Unique)
         New-Item -ItemType Directory -Path $Target -Force | Out-Null
@@ -281,6 +345,36 @@ function Copy-SkillSet([string]$Target, [string[]]$SkillNames) {
         } | ConvertTo-Json -Depth 4
         [IO.File]::WriteAllText($marker, $markerJson + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
     }
+}
+
+function Install-OpenCode() {
+    $setupScript = Join-Path $RepoRoot 'scripts\setup.ps1'
+    if (-not (Test-Path -LiteralPath $setupScript)) { throw "missing native OpenCode setup script: $setupScript" }
+
+    $shell = Get-Command 'powershell.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $shell) { throw 'powershell.exe is required to run the native OpenCode setup script.' }
+
+    $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $setupScript, '-SkillProfile', $SkillProfile)
+    if ($SkillProfile -eq 'custom') {
+        if (-not $Skills.Count) { throw 'SkillProfile custom requires one or more values in -Skills.' }
+        $childArgs += '-Skills'
+        $childArgs += $Skills
+    }
+    if ($DryRun) { $childArgs += '-DryRun' }
+    if ($ResolveConflicts) { $childArgs += '-ResolveConflicts' }
+
+    Step 'Running native OpenCode setup'
+    Say 'OpenCode uses scripts/setup.ps1; this also checks/installs its pinned tooling and plugins.' DarkGray
+    $previousCmdMode = $env:OPENCODE_SETUP_FROM_CMD
+    try {
+        $env:OPENCODE_SETUP_FROM_CMD = '1'
+        & $shell.Source @childArgs
+        $childExitCode = $LASTEXITCODE
+    } finally {
+        $env:OPENCODE_SETUP_FROM_CMD = $previousCmdMode
+    }
+    if ($childExitCode -ne 0) { throw "native OpenCode setup failed (exit $childExitCode)" }
+    Ok 'OpenCode: native setup completed'
 }
 
 function Install-UserScope([string[]]$SelectedHarnesses, [string[]]$SkillNames) {
@@ -388,12 +482,12 @@ Say "Repository: $RepoRoot"
 Say "Scope: $Scope"
 Say "Skill profile: $SkillProfile"
 
-if ($Harnesses -contains 'all') {
-    $selectedHarnesses = @('codex', 'claude', 'antigravity')
-} else {
-    $selectedHarnesses = @($Harnesses | Select-Object -Unique)
-}
+$selectedHarnesses = Resolve-HarnessSelection $Harnesses
 if (-not $selectedHarnesses.Count) { throw 'no harness selected' }
+if ('opencode' -in $selectedHarnesses -and $Scope -eq 'project') {
+    throw 'OpenCode uses the native user/global setup only. Use -Scope user, or -Scope both when also installing project adapters for other harnesses.'
+}
+$adapterHarnesses = @($selectedHarnesses | Where-Object { $_ -ne 'opencode' })
 
 $requiredAgentDir = Join-Path $RepoRoot 'agents'
 $skillRoot = Join-Path $RepoRoot 'skills'
@@ -407,6 +501,7 @@ Ok "resolved $($skillNames.Count) skills"
 Step 'Harness availability'
 foreach ($harness in $selectedHarnesses) {
     $commandName = switch ($harness) {
+        'opencode' { 'opencode' }
         'codex' { 'codex' }
         'claude' { 'claude' }
         'antigravity' { 'agy' }
@@ -414,18 +509,23 @@ foreach ($harness in $selectedHarnesses) {
     $command = Get-Command $commandName -ErrorAction SilentlyContinue
     if ($command) {
         Ok "$harness CLI detected: $($command.Source)"
+    } elseif ($harness -eq 'opencode') {
+        Warn 'OpenCode CLI not detected; the selected native setup will install it.'
     } else {
         Warn "$harness CLI not detected; installer only prepares configuration and skills"
     }
 }
 
-if ($Scope -in @('user', 'both')) {
+if ($Scope -in @('user', 'both') -and $adapterHarnesses.Count) {
     Step 'Installing user-scope adapters'
-    Install-UserScope $selectedHarnesses $skillNames
+    Install-UserScope $adapterHarnesses $skillNames
 }
-if ($Scope -in @('project', 'both')) {
+if ($Scope -in @('project', 'both') -and $adapterHarnesses.Count) {
     Step "Installing project-scope adapters: $ProjectRoot"
-    Install-ProjectScope $selectedHarnesses $skillNames
+    Install-ProjectScope $adapterHarnesses $skillNames
+}
+if ('opencode' -in $selectedHarnesses) {
+    Install-OpenCode
 }
 
 Say ''
@@ -433,6 +533,7 @@ Say '======================================================================' Cya
 Say 'CROSS-HARNESS SETUP COMPLETE' Cyan
 Say '======================================================================' Cyan
 Say "Harnesses : $($selectedHarnesses -join ', ')"
+if ('opencode' -in $selectedHarnesses) { Say 'OpenCode  : native user/global setup' DarkGray }
 Say "Skills    : $($skillNames.Count) ($SkillProfile)"
 Say "User scope: $($Scope -in @('user', 'both'))"
 Say "Project scope: $($Scope -in @('project', 'both'))"

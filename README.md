@@ -29,6 +29,32 @@ replace. To check without changing anything:
 .\scripts\setup.ps1 -SkillProfile custom -Skills api-design,python-testing -DryRun
 ```
 
+## Cross-harness support
+
+The OpenCode environment remains the canonical source, but the same skills and specialist role catalog can also be projected into Codex CLI, Claude Code, and Antigravity CLI.
+
+Run the native OpenCode setup first:
+
+    .\scripts\setup.ps1
+
+Then prepare all three harnesses:
+
+    .\scripts\setup-harnesses.ps1
+
+Preview the changes without writing files:
+
+    .\scripts\setup-harnesses.ps1 -DryRun
+
+Use a smaller skill profile:
+
+    .\scripts\setup-harnesses.ps1 -SkillProfile core
+
+Or install project-scoped adapters for a specific repository:
+
+    .\scripts\setup-harnesses.ps1 -Scope project -ProjectPath C:\work\my-app
+
+Mappings and portability limits are documented in docs/harnesses.md. The installer does not copy API keys, model/provider credentials, or OpenCode-only permission semantics into another harness.
+
 ## Prerequisites
 
 - Windows 10/11 with PowerShell 5.1 (preinstalled).
@@ -141,11 +167,13 @@ AGENTS.md             global agent instructions
 agents/               primary Engineering Director plus product, engineering, academic, and codebase-memory specialists (see docs/agents.md)
 plugins/              cbm-augment.ts (local plugin)
 skills/               shared skill library (installed to ~/.agents/skills)
-scripts/setup.ps1     the bootstrap script
+scripts/setup.ps1     OpenCode bootstrap script
+scripts/setup-harnesses.ps1  Codex/Claude/Antigravity adapter installer
 scripts/sync.ps1      pull live edits back into the repo (live -> repo)
 setup.ps1 / setup.cmd backward-compatible entry points (setup.cmd is double-click friendly)
 package.json          @opencode-ai/plugin 1.19.5 for the local plugin
 package-lock.json     deterministic dependency lock
+docs/harnesses.md      cross-harness mappings and boundaries
 docs/superpowers/     design notes for this setup
 ```
 

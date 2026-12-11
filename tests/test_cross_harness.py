@@ -25,6 +25,15 @@ class CrossHarnessContractTests(unittest.TestCase):
         ):
             self.assertIn(token.lower(), text, token)
 
+    def test_interactive_selector_includes_opencode_and_other_harnesses(self):
+        text = (ROOT / "scripts" / "setup-harnesses.ps1").read_text(encoding="utf-8").lower()
+        for token in (
+            "'opencode'", "resolve-harnessselection", "select setup targets",
+            "numbermap", "'codex'", "'claude'", "'antigravity'",
+            "install-opencode", "scripts\\\\setup.ps1",
+        ):
+            self.assertIn(token, text, token)
+
     def test_shared_skill_and_instruction_contract_is_documented(self):
         docs = (ROOT / "docs" / "harnesses.md").read_text(encoding="utf-8").lower()
         for token in (

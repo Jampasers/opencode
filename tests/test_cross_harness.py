@@ -18,11 +18,11 @@ class CrossHarnessContractTests(unittest.TestCase):
         ):
             self.assertIn(token.lower(), text, token)
         for token in (
-            r".agents\\skills",
-            r".claude\\skills",
-            r".claude\\agents",
-            r"config\\skills",
-            r"config\\agents",
+            ".agents\\skills",
+            ".claude\\skills",
+            ".claude\\agents",
+            "config\\skills",
+            "config\\agents",
         ):
             self.assertIn(token.lower(), text, token)
 

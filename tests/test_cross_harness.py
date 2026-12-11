@@ -21,8 +21,9 @@ class CrossHarnessContractTests(unittest.TestCase):
             ".agents\\skills",
             ".claude\\skills",
             ".claude\\agents",
-            "config\\skills",
-            "config\\agents",
+            "$configroot",
+            "join-path $configroot 'skills'",
+            "join-path $configroot 'agents'",
         ):
             self.assertIn(token.lower(), text, token)
 

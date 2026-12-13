@@ -5,6 +5,7 @@
 #   .\scripts\setup.ps1 -DryRun   checks + planned actions only, changes nothing
 # The repository is the single source of truth. No secrets, no machine-specific
 # paths: the API key comes from the ROUTER_API_KEY environment variable.
+# Set OPENCODE_SETUP_NO_PAUSE=1 to disable the final/error pause in automation.
 [CmdletBinding()]
 param(
     [switch]$DryRun
@@ -38,9 +39,18 @@ function Warn ([string]$Msg) { Say "    [warn] $Msg" Yellow; [void]$Summary.Warn
 function Plan ([string]$Msg) { Say "    [plan] $Msg" Magenta }
 
 function Pause-If-Interactive {
-    if ($env:OPENCODE_SETUP_FROM_CMD) { return }      # setup.cmd pauses itself
-    if ([Console]::IsInputRedirected) { return }      # automated / piped run
-    Read-Host "`nPress Enter to close" | Out-Null
+    if ($env:OPENCODE_SETUP_NO_PAUSE -eq '1') { return } # explicit opt-out for automation
+    if ($env:OPENCODE_SETUP_FROM_CMD) { return }        # setup.cmd pauses itself
+
+    # Do not rely on Console.IsInputRedirected: some "Run with PowerShell"
+    # launch paths report redirected input even though the console is visible.
+    # Read-Host also returns immediately when input is actually unavailable.
+    try {
+        [void](Read-Host "`nPress Enter to close")
+    }
+    catch {
+        # A non-interactive host cannot pause; preserve the original setup error.
+    }
 }
 
 trap {

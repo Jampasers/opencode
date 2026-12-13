@@ -57,7 +57,8 @@ trap {
     Say ""
     Say "SETUP FAILED: $($_.Exception.Message)" Red
     Pause-If-Interactive
-    exit 1
+    $global:LASTEXITCODE = 1
+    break
 }
 
 function Get-CmdPath([string]$Name) {
@@ -519,4 +520,7 @@ if ($DryRun) { Say ""; Say "Dry run only. Re-run without -DryRun to apply." Mage
 
 Pause-If-Interactive
 
-exit 0
+# Return control to the caller instead of terminating the PowerShell host.
+# This matters when Explorer launches the script with a persistent console.
+$global:LASTEXITCODE = 0
+return

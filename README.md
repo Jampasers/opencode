@@ -33,7 +33,11 @@ replace. To check without changing anything:
 
 The OpenCode environment remains the canonical source, but the same skills and specialist role catalog can also be projected into Codex CLI, Claude Code, Gemini CLI (legacy), and Antigravity CLI.
 
-Run the target selector:
+Run the target selector (double-click friendly):
+
+    .\setup-harnesses.cmd
+
+Or run the PowerShell script directly:
 
     .\scripts\setup-harnesses.ps1
 
@@ -191,7 +195,8 @@ skills/               shared skill library (installed to ~/.agents/skills)
 scripts/setup.ps1     OpenCode bootstrap script
 scripts/setup-youtube-mcp.ps1 optional YouTube Studio MCP installer
 scripts/start-youtube-remote.ps1 start the Claude Web remote bridge
-scripts/setup-harnesses.ps1  Codex/Claude/Antigravity adapter installer
+scripts/setup-harnesses.ps1  cross-harness adapter installer (Codex/Claude/Gemini/Antigravity)
+setup-harnesses.cmd  double-click-friendly cross-harness launcher
 scripts/sync.ps1      pull live edits back into the repo (live -> repo)
 setup.ps1 / setup.cmd backward-compatible entry points (setup.cmd is double-click friendly)
 package.json          @opencode-ai/plugin 1.19.5 for the local plugin

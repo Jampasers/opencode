@@ -19,6 +19,7 @@ This repository keeps AGENTS.md, skills/*/SKILL.md, and agents/*.md as the canon
 
 - Codex CLI consumes the shared AGENTS.md instructions and portable Agent Skills installed under ~/.agents/skills.
 - Claude Code can consume AGENTS.md in a repository; scripts/setup-harnesses.ps1 also projects the global instructions to ~/.claude/CLAUDE.md, skills to ~/.claude/skills, and role adapters to ~/.claude/agents.
+- Gemini CLI uses GEMINI.md context files, the shared ~/.agents/skills location, and local subagents under ~/.gemini/agents; the installer generates those adapters separately from Antigravity.
 - Antigravity CLI discovers AGENTS.md, skills, and custom agents from its documented global/workspace customization folders; the cross-harness installer projects the shared catalog there.
 - OpenCode mode and permission frontmatter is host-specific. Do not describe those fields as portable enforcement in shared skills. Other harnesses must use their own native permission/settings systems.
 - Provider credentials, API keys, OAuth tokens, and model routing are not copied automatically between harnesses.

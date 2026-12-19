@@ -13,8 +13,8 @@ class CrossHarnessContractTests(unittest.TestCase):
         for token in (
             "codex", ".codex",
             "claude", ".claude", "claude.md",
-            "antigravity", ".gemini",
-            "-scope", "-dryrun", "-resolveconflicts",
+            "gemini", "gemini.md", ".gemini",
+            "antigravity", "-scope", "-dryrun", "-resolveconflicts",
         ):
             self.assertIn(token.lower(), text, token)
         for token in (
@@ -24,23 +24,35 @@ class CrossHarnessContractTests(unittest.TestCase):
             "$configroot",
             "join-path $configroot 'skills'",
             "join-path $configroot 'agents'",
+            "join-path $geminiroot 'gemini.md'",
+            "join-path $geminiroot 'agents'",
+            "join-path $projectroot '.gemini\\agents'",
         ):
             self.assertIn(token.lower(), text, token)
+
+    def test_gemini_cli_uses_its_native_context_agent_and_skill_locations(self):
+        text = (ROOT / "scripts" / "setup-harnesses.ps1").read_text(encoding="utf-8").lower()
+        self.assertIn("'gemini' { 'gemini' }", text)
+        self.assertIn("convert-agentforgeminicli", text)
+        self.assertIn("kind: local", text)
+        self.assertIn("gemini cli: gemini.md + shared skills + local custom agents", text)
+        self.assertIn("if ('codex' -notin $selectedharnesses)", text)
 
     def test_interactive_selector_includes_opencode_and_other_harnesses(self):
         text = (ROOT / "scripts" / "setup-harnesses.ps1").read_text(encoding="utf-8").lower()
         for token in (
             "'opencode'", "resolve-harnessselection", "select setup targets",
-            "numbermap", "'codex'", "'claude'", "'antigravity'",
-            "install-opencode", r"scripts\setup.ps1",
+            "numbermap", "'codex'", "'claude'", "'gemini'", "'antigravity'",
+            "install-opencode", r"scripts\setup.ps1", "use 1-5",
         ):
             self.assertIn(token, text, token)
 
     def test_shared_skill_and_instruction_contract_is_documented(self):
         docs = (ROOT / "docs" / "harnesses.md").read_text(encoding="utf-8").lower()
         for token in (
-            "agents.md", "skil", "codex cli", "claude code",
-            "antigravity cli", "permission", "mcp", "provider",
+            "agents.md", "skil", "codex cli", "claude code", "gemini cli",
+            "gemini.md", "~/.gemini/agents", "antigravity cli",
+            "permission", "mcp", "provider",
         ):
             self.assertIn(token, docs, token)
 
@@ -57,4 +69,9 @@ class CrossHarnessContractTests(unittest.TestCase):
         self.assertIn("OpenCode", agents)
         self.assertIn("Codex", agents)
         self.assertIn("Claude Code", agents)
+        self.assertIn("Gemini CLI", agents)
         self.assertIn("Antigravity", agents)
+
+
+if __name__ == "__main__":
+    unittest.main()

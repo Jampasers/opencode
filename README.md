@@ -31,13 +31,13 @@ replace. To check without changing anything:
 
 ## Cross-harness support
 
-The OpenCode environment remains the canonical source, but the same skills and specialist role catalog can also be projected into Codex CLI, Claude Code, and Antigravity CLI.
+The OpenCode environment remains the canonical source, but the same skills and specialist role catalog can also be projected into Codex CLI, Claude Code, Gemini CLI (legacy), and Antigravity CLI.
 
 Run the target selector:
 
     .\scripts\setup-harnesses.ps1
 
-Choose one or more targets in the interactive menu (OpenCode, Codex, Claude Code, Antigravity). OpenCode selection runs the native `scripts/setup.ps1` bootstrap. For repeatable setup, specify targets directly:
+Choose one or more targets in the interactive menu (OpenCode, Codex, Claude Code, Gemini CLI, Antigravity). OpenCode selection runs the native `scripts/setup.ps1` bootstrap. For repeatable setup, specify targets directly:
 
     .\scripts\setup-harnesses.ps1 -Harnesses opencode,codex -SkillProfile core
     .\scripts\setup-harnesses.ps1 -Harnesses all -DryRun
@@ -48,13 +48,14 @@ Preview the changes without writing files:
 
 Use a smaller skill profile for selected harnesses:
 
-    .\scripts\setup-harnesses.ps1 -Harnesses codex,claude -SkillProfile core
+    .\scripts\setup-harnesses.ps1 -Harnesses codex,claude,gemini -SkillProfile core
+    .\scripts\setup-harnesses.ps1 -Harnesses gemini -DryRun
 
 Or install project-scoped adapters for a specific repository:
 
     .\scripts\setup-harnesses.ps1 -Scope project -ProjectPath C:\work\my-app
 
-Mappings and portability limits are documented in docs/harnesses.md. The installer does not copy API keys, model/provider credentials, or OpenCode-only permission semantics into another harness.
+Mappings and portability limits are documented in docs/harnesses.md. The cross-harness selector prepares native instructions, skills, and role adapters; it does not install or authenticate third-party CLI binaries. It never copies API keys, model/provider credentials, or OpenCode-only permission semantics into another harness.
 
 ## Prerequisites
 

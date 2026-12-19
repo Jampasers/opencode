@@ -6,6 +6,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CrossHarnessContractTests(unittest.TestCase):
+    def test_double_click_launcher_exists_and_targets_cross_harness_selector(self):
+        launcher = (ROOT / "setup-harnesses.cmd").read_text(encoding="utf-8").lower()
+        self.assertIn("scripts\\setup-harnesses.ps1", launcher)
+        self.assertIn("%*", launcher)
+        self.assertIn("powershell.exe", launcher)
+
     def test_cross_harness_setup_script_exists_and_covers_supported_hosts(self):
         path = ROOT / "scripts" / "setup-harnesses.ps1"
         self.assertTrue(path.is_file())

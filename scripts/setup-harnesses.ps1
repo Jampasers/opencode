@@ -6,6 +6,7 @@ Supported harnesses:
   - OpenCode
   - Codex CLI
   - Claude Code
+  - Gemini CLI (legacy)
   - Antigravity CLI
 
 The repository remains the source of truth for AGENTS.md, agents/, and skills/.
@@ -24,7 +25,7 @@ The OpenCode target invokes the repository's native scripts/setup.ps1 installer.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('opencode', 'codex', 'claude', 'antigravity', 'all')]
+    [ValidateSet('opencode', 'codex', 'claude', 'gemini', 'antigravity', 'all')]
     [string[]]$Harnesses = @(),
     [ValidateSet('core', 'extended', 'heavy', 'full', 'custom')]
     [string]$SkillProfile = 'full',
@@ -47,7 +48,7 @@ function Warn([string]$Msg) { Say "    [warn] $Msg" Yellow }
 function Plan([string]$Msg) { Say "    [plan] $Msg" Magenta }
 
 function Resolve-HarnessSelection([string[]]$Requested) {
-    $all = @('opencode', 'codex', 'claude', 'antigravity')
+    $all = @('opencode', 'codex', 'claude', 'gemini', 'antigravity')
     if ($Requested -contains 'all') { return $all }
     if ($Requested.Count -gt 0) { return @($Requested | Select-Object -Unique) }
 
@@ -60,7 +61,8 @@ function Resolve-HarnessSelection([string[]]$Requested) {
     Say '  [1] OpenCode       - native OpenCode config, tools, plugins and skills'
     Say '  [2] Codex CLI      - shared instructions and skills'
     Say '  [3] Claude Code    - instructions, skills and custom agents'
-    Say '  [4] Antigravity    - instructions, skills and custom agents'
+    Say '  [4] Gemini CLI     - GEMINI.md, shared skills and custom agents'
+    Say '  [5] Antigravity    - instructions, skills and custom agents'
     Say '  [0] All targets' Cyan
     Say 'Enter one or more choices separated by commas (example: 1,2).'
 
@@ -68,7 +70,8 @@ function Resolve-HarnessSelection([string[]]$Requested) {
         '1' = 'opencode'
         '2' = 'codex'
         '3' = 'claude'
-        '4' = 'antigravity'
+        '4' = 'gemini'
+        '5' = 'antigravity'
     }
     while ($true) {
         $answer = (Read-Host 'Targets').Trim().ToLowerInvariant()
@@ -90,7 +93,7 @@ function Resolve-HarnessSelection([string[]]$Requested) {
             }
         }
         if ($invalid.Count) {
-            Warn "Unknown target(s): $($invalid -join ', '). Use 1-4 or harness names."
+            Warn "Unknown target(s): $($invalid -join ', '). Use 1-5 or harness names."
             continue
         }
         if ($picked.Count) { return @($picked) }
@@ -210,6 +213,13 @@ This role is shared from the repository's OpenCode agent catalog.
 "@
     $nl = [Environment]::NewLine
     return "---" + $nl + "name: $name" + $nl + "description: " + $descriptionEscaped + $nl + "---" + $nl + $nl + $portability + $nl + $body + $nl
+}
+
+function Convert-AgentForGeminiCli([string]$SourcePath) {
+    # Gemini CLI's local subagents use Markdown/YAML with kind: local.
+    $converted = Convert-AgentForHarness $SourcePath
+    $nl = [Environment]::NewLine
+    return ($converted -replace '(?m)^description:.*$', ('$&' + $nl + 'kind: local'))
 }
 
 function Get-AvailableSkills([string]$SkillRoot) {
@@ -407,6 +417,21 @@ function Install-UserScope([string[]]$SelectedHarnesses, [string[]]$SkillNames) 
             }
         }
         Ok 'Claude Code: CLAUDE.md + skills + custom agents'
+ 
+    if ('gemini' -in $SelectedHarnesses) {
+        $geminiRoot = Join-Path $env:USERPROFILE '.gemini'
+        Write-SafeText (Join-Path $geminiRoot 'GEMINI.md') $rootAgents
+        if ('codex' -notin $SelectedHarnesses) {
+            Copy-SkillSet (Join-Path $env:USERPROFILE '.agents\skills') $SkillNames
+        }
+        $geminiAgents = Join-Path $geminiRoot 'agents'
+        foreach ($source in Get-ChildItem -LiteralPath $agentRoot -Filter '*.md') {
+            $target = Join-Path $geminiAgents $source.Name
+            Write-SafeText $target (Convert-AgentForGeminiCli $source.FullName)
+        }
+        Ok 'Gemini CLI: GEMINI.md + shared skills + local custom agents'
+    }
+
     }
 
     if ('antigravity' -in $SelectedHarnesses) {
@@ -441,7 +466,7 @@ function Install-ProjectScope([string[]]$SelectedHarnesses, [string[]]$SkillName
     $claudeAgentTarget = Join-Path $ProjectRoot '.claude\agents'
     $agentRoot = Join-Path $RepoRoot 'agents'
 
-    if ('codex' -in $SelectedHarnesses -or 'antigravity' -in $SelectedHarnesses) {
+    if ('codex' -in $SelectedHarnesses -or 'gemini' -in $SelectedHarnesses -or 'antigravity' -in $SelectedHarnesses) {
         Copy-SkillSet $sharedSkillTarget $SkillNames
     }
     if ('antigravity' -in $SelectedHarnesses) {
@@ -459,6 +484,16 @@ function Install-ProjectScope([string[]]$SelectedHarnesses, [string[]]$SkillName
             }
         }
     }
+    if ('gemini' -in $SelectedHarnesses) {
+        $rootAgents = Get-Content -LiteralPath (Join-Path $RepoRoot 'AGENTS.md') -Raw
+        Write-SafeText (Join-Path $ProjectRoot 'GEMINI.md') $rootAgents
+        $geminiAgentTarget = Join-Path $ProjectRoot '.gemini\agents'
+        foreach ($source in Get-ChildItem -LiteralPath $agentRoot -Filter '*.md') {
+            $target = Join-Path $geminiAgentTarget $source.Name
+            Write-SafeText $target (Convert-AgentForGeminiCli $source.FullName)
+        }
+    }
+
     if ('claude' -in $SelectedHarnesses) {
         Copy-SkillSet $claudeSkillTarget $SkillNames
         foreach ($source in Get-ChildItem -LiteralPath $agentRoot -Filter '*.md') {
@@ -504,6 +539,7 @@ foreach ($harness in $selectedHarnesses) {
         'opencode' { 'opencode' }
         'codex' { 'codex' }
         'claude' { 'claude' }
+        'gemini' { 'gemini' }
         'antigravity' { 'agy' }
     }
     $command = Get-Command $commandName -ErrorAction SilentlyContinue

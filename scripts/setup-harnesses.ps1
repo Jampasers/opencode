@@ -226,7 +226,8 @@ function Convert-AgentForGeminiCli([string]$SourcePath) {
     $descriptionEscaped = $description.Replace('\', '\\').Replace('"', '\"')
     $converted = Convert-AgentForHarness $SourcePath
     $nl = [Environment]::NewLine
-    return ($converted -replace '(?m)^description:.*
+    return ($converted -replace '(?m)^description:[^\r\n]*', ('description: "' + $descriptionEscaped + '"' + $nl + 'kind: local'))
+}
 
 function Get-AvailableSkills([string]$SkillRoot) {
     return @(Get-ChildItem -LiteralPath $SkillRoot -Directory -Force | Where-Object {

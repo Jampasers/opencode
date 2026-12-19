@@ -417,8 +417,11 @@ function Install-UserScope([string[]]$SelectedHarnesses, [string[]]$SkillNames) 
             }
         }
         Ok 'Claude Code: CLAUDE.md + skills + custom agents'
- 
-    if ('gemini' -in $SelectedHarnesses) {
+
+    }
+
+
+if ('gemini' -in $SelectedHarnesses) {
         $geminiRoot = Join-Path $env:USERPROFILE '.gemini'
         Write-SafeText (Join-Path $geminiRoot 'GEMINI.md') $rootAgents
         if ('codex' -notin $SelectedHarnesses) {
@@ -432,7 +435,6 @@ function Install-UserScope([string[]]$SelectedHarnesses, [string[]]$SkillNames) 
         Ok 'Gemini CLI: GEMINI.md + shared skills + local custom agents'
     }
 
-    }
 
     if ('antigravity' -in $SelectedHarnesses) {
         $geminiRoot = Join-Path $env:USERPROFILE '.gemini'

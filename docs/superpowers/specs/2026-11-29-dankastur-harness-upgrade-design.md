@@ -1,20 +1,56 @@
 # Rancangan Upgrade Harness Rekayasa AI DANKASTUR
 
+## Kondisi dan bukti saat ini (2026-11-30)
+
+- Checkout utama: branch `main`, HEAD `62cb21fb862c8bdaf120718195c72b8dc40d4ff3`, merge parents `63272b99b61828f6f1dea10b49e1ecf49959e743` dan `8cef658c39ef3dfe92978902f7fe7394f48afa63`; working tree bersih, tidak ada diff staged/unstaged maupun untracked. Baseline audit lama bukan HEAD aktif.
+- Worktree lain berada di `C:/Users/mzida/.config/superpowers/worktrees/opencode/agent-ecosystem`, branch `feature/agent-ecosystem`, HEAD `d526f34367d9f93200dc1cb76054ccbd10290b0c`, status locked `initializing`. Jangan menyentuh, membersihkan, atau mengasumsikan isinya aman dibuang.
+- Inventaris repo aktif: 25 agent, 394 direktori skill dengan `SKILL.md`, 7 kategori fixture evaluasi, ledger SQLite, manifest/profil skill, process wrapper CBM, CI Linux+Windows, setup/sync PowerShell, dan validator kontrak/reference. Profile default `full`; model tetap `9router-local/guwehj`; pin OpenCode `1.19.5` dan dependency tidak diubah.
+- Verifikasi lokal: `python scripts/validate-skills`, `python scripts/skill_profiles.py validate`, `python evals/runner/run.py validate-task --task evals/tasks/EVAL-001.json`, `git diff --check`, dan `powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows-smoke.ps1` lulus. `python evals/runner/run.py validate` gagal: hash baseline byte-sensitive tidak cocok pada seluruh 7 fixture setelah checkout CRLF; byte `README.txt` adalah `b'starter\\r\\n'`, sementara index menyimpan LF. Menormalkan CRLF ke LF menghasilkan hash terdaftar, jadi penyebab hash mismatch sudah terverifikasi sebagai checkout line-ending. Full Python suite lokal terhenti pada `git init` di tes integrasi setelah sekitar 90 detik; tes integrasi yang sama lulus sendiri dalam 4,8 detik, sehingga penyebab suite-order/environment belum ditentukan. Node plugin tests di Windows: 10/16 lulus; tes fake-child gagal sebelum mock dipanggil karena resolver executable default mengikuti platform host.
+- CI hosted run untuk HEAD ini: Linux job lulus. Windows job mencapai Python 3.15.2; `test_all_required_fixture_categories_validate` lebih dulu ERROR akibat hash baseline, lalu run berhenti pada `git init` di `test_task_git_integration_scenarios_use_only_temporary_repo` dengan `KeyboardInterrupt`. Workflow tidak mencapai tes plugin maupun fixture CLI. Windows setup/sync smoke lokal lulus. Penyebab berhenti di `git init` belum terbukti; status CI bukan pengganti perbaikan lokal.
+- OpenCode runtime `1.19.5`; `opencode debug config` berhasil dan meresolusikan konfigurasi, tetapi bukan uji keputusan izin. Tag upstream `v1.19.5` menunjuk source commit `810c0eba1a7348036f8bdf61e6632d0c36c6876c`. Source `Permission.evaluate` memakai aturan cocok terakhir (`findLast`); `Permission.ask` menolak bila salah satu pola menghasilkan `deny`, sebelum membuat permission request. Karena auto-respond hanya merespons request yang pending, explicit deny tidak dapat auto-approved. Subagent session membawa aturan `deny` dan `external_directory` dari parent session; permission eksplisit subagent bukan salinan penuh semua izin parent-agent. Matcher memakai wildcard string, bukan parser shell.
+- Context7 hanya menyediakan dokumentasi sampai OpenCode `1.18.35`; semantik versi tepat diverifikasi dari source bertag v1.19.5 melalui GitHub CLI. Tes matcher di repo tetap static contract tests, bukan behavior tests. Source upstream memiliki unit tests untuk matcher, tetapi package/CLI lokal tidak mengekspos evaluator permission terpisah yang dapat dipakai repo ini tanpa mengintegrasikan test harness upstream.
+- Tidak ada pemanggilan model/provider langsung. Git status akhir Phase 0 tetap bersih. Tidak ada file/worktree di luar repo yang diubah; tidak ada commit/push.
+
+## Rancangan yang disetujui
+
+Pertahankan komponen yang sudah bekerja dan tingkatkan secara incremental berdasarkan kegagalan terbukti. Urutkan kerja implementasi: (1) perbaiki reproduksi lintas-platform dan CI Windows yang merah, (2) audit dan hardening permission/security dengan klaim bukti yang akurat, (3) validasi ledger/ownership serta putuskan worktree automation hanya bila terhubung aman, (4) deterministic evaluation, (5) skill install/sync dan CBM plugin, (6) agent consistency, CI, serta dokumentasi/governance. Jangan melakukan rewrite, mengubah model/pin, menjalankan model live, menghapus worktree/branch, atau melakukan tindakan destruktif. Quick Mode tetap ringan. Worktree manager tidak wajib: bila isolasi nyata tidak dapat dibuktikan, pertahankan koordinasi kooperatif dan dokumentasikan batasnya.
+
+**Status dokumentasi:** rancangan ini disetujui secara percakapan untuk dijadikan implementation plan; belum di-commit sesuai larangan eksplisit pengguna.
+
+### Alternatif
+
+1. **Upgrade penuh bertahap (dipilih):** pertahankan implementasi dan perubahan yang ada, mulai dengan memulihkan bukti CI Windows, lalu lengkapi fase lain berdasarkan celah terverifikasi.
+2. **Subset keamanan P0:** fokus pada security dan test blockers; kapabilitas lain tetap partial.
+3. **Tulis ulang penuh:** ditolak karena membuang perilaku yang berfungsi dan memperbesar risiko regresi.
+
+### Keputusan rancangan
+
+Gunakan implementasi yang ada sebagai baseline, validasi setelah tiap fase, dan laporkan fitur yang belum punya isolasi atau behavior evidence sebagai partial/unsupported. Jangan membuat ulang manifest, task store, fixture runner, installer, atau plugin tanpa bukti bahwa implementasi saat ini gagal memenuhi invariannya.
+
+### Batas kompatibilitas permission v1.19.5
+
+`deny` harus diletakkan setelah rule yang lebih luas yang mungkin cocok, karena last-match wins. Auto mode hanya mengubah penanganan izin yang meminta persetujuan; explicit deny tidak membuat pending request. Parent session deny dan `external_directory` menjadi ceiling untuk subagent melalui aturan session yang ditambahkan; subagent dapat memiliki izin sendiri yang berbeda dari parent-agent, sehingga uji harus menilai ruleset efektif yang benar. Wildcard Bash tidak memahami alias, wrapper, command chaining, isi script, atau efek plugin/MCP. Tidak ada behavior test matcher yang dapat diklaim hanya dari `debug config` atau tes konfigurasi lokal.
+
+### Temuan yang harus menjadi acceptance gate awal
+
+1. Semua 7 fixture harus mempertahankan checkout LF meski `core.autocrlf=true`, dan lolos validasi hash baseline tanpa mengubah byte snapshot atau nilai hash metadata.
+2. Tes fake-child CBM harus berjalan konsisten di Windows dan POSIX tanpa bypass atas resolver production yang sedang diuji.
+3. Tes integrasi Git task dan CI Windows harus selesai, bukan timeout/hang, sambil tetap menguji repository temporer.
+4. Linux/Windows checks, security contract, dan setup/sync smoke tetap terpisah dalam laporan; test static tidak diberi label behavior.
+5. Worktree terkunci yang tidak terkait tidak disentuh.
+
 ## Tujuan
 
 Tingkatkan repo OpenCode portable Windows ini dari organisasi berbasis prompt dan konfigurasi menjadi harness rekayasa yang lebih aman dan teruji, dengan mempertahankan perubahan lokal dan setup pengguna yang sudah berfungsi. Pengguna memilih pendekatan upgrade penuh bertahap, mengikuti urutan fase yang diminta. Rancangan ini tidak mengizinkan menimpa pekerjaan, commit, push, deployment, pemanggilan model langsung, atau tindakan destruktif.
 
-## Kondisi dan bukti saat ini
+## Bukti dan batasan tambahan
 
-- Checkout utama: branch `main`, HEAD `63272b99b61828f6f1dea10b49e1ecf49959e743`; working tree tidak bersih. Ada 14 path terlacak yang berubah dan sejumlah file baru berupa skrip, tes, fixture task, manifest skill, dokumen rancangan/rencana, serta konten `.worktrees/`. Semua harus dipertahankan; periksa diff sebelum mengedit.
-- Worktree kedua `.worktrees/harness-focused-upgrade` berada di branch `harness-focused-upgrade`, masih pada commit baseline yang sama, dan tampak bersih. Jangan hapus atau menyentuhnya, dan jangan berasumsi tidak ada pekerjaan bernilai di sana.
-- Perubahan lokal yang ada sudah mengimplementasikan sebagian kebijakan keamanan, ledger orkestrasi, fixture/runner task deterministik, profil/setup skill, batas proses CBM, dan CI Linux. Validasi yang ada lulus: 42 tes Python, 7 tes plugin, validator skill dan runner, serta `opencode debug config` menggunakan OpenCode 1.19.5 terpasang. Tidak ada pemanggilan provider langsung.
-- Repo berisi 25 agent dan 394 direktori skill yang memiliki `SKILL.md` (bukan 397 seperti audit lama). Pertahankan roster dan setup skill `full` sebagai default.
-- Source resmi OpenCode v1.19.5 pada tag commit `810c0eba1a7348036f8bdf61e6632d0c36c6876c` sudah diperiksa. Aturan permission dievaluasi berurutan; aturan cocok terakhir menang; `deny` menghentikan proses, termasuk dalam auto mode; aturan agent ditambahkan setelah aturan global/default; subagent mewarisi aturan `deny` dan `external_directory` dari parent. Pola Bash hanya pencocokan wildcard string, bukan parser shell. `external_directory` mengendalikan akses eksternal melalui tool file yang menghormati permission, bukan akses OS atau akses filesystem lewat Bash/plugin/MCP. `opencode debug config` membuktikan konfigurasi hasil resolusi valid, tetapi tidak menguji keputusan otorisasi per perintah.
-- Generasi indeks graph `2026-11-28T18:51:17Z`, mode fast, bersifat indikatif terbaik dan sudah tertinggal dari sebagian perubahan lokal. `scripts/`, `docs/`, dan `evals/` tidak diindeks; gunakan pembacaan serta pencarian source untuk area tersebut. Cakupan `skills` dipaginasi/terpotong. Jangan membuat klaim negatif menyeluruh dari graph ini.
-- Tes permission saat ini adalah tes kontrak statis, bukan tes perilaku matcher. Jangan melabelinya ulang. Dokumentasi OpenCode yang terindeks di Context7 hanya sampai 1.18.35; klaim versi tepat harus didukung source/runtime v1.19.5.
+Dokumen fase di bawah merupakan persyaratan desain untuk dikerjakan setelah implementation plan disetujui. Perintah `python -m unittest discover -s tests -p "test_*.py" -v`, `node --test tests/test_plugin_process.mjs`, dan validator fixture saat ini tidak semuanya lulus di Windows; hasil Phase 0 di atas adalah baseline yang authoritative. Hosted Windows CI untuk HEAD `62cb21f` berhenti pada tes Git task dan tidak mencapai plugin/fixture tests. Jangan menganggap hasil Linux yang hijau membuktikan kompatibilitas Windows.
+
+---
 
 ## Sasaran
+
 
 1. Audit dan tingkatkan kebijakan permission berdasarkan semantik OpenCode 1.19.5; uji hal yang memang dapat diuji, dokumentasikan keterbatasan parsing shell.
 2. Lengkapi dan verifikasi state task persisten, lease kepemilikan, aturan dependensi, serta bukti integrasi tanpa mengesankan lock kooperatif sebagai pencegah edit sewenang-wenang.

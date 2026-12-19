@@ -98,7 +98,7 @@ async function saveRender(buffer) {
 const server = new McpServer({name:"roblox-avatar",version:"1.0.0"});
 
 server.tool("search_roblox_catalog","Search real Roblox Marketplace avatar items. Never fabricate AssetIds; use this tool for current catalog names and prices.",{
-  keyword:z.string().min(1), category:z.union([z.string(),z.number()]).optional(), subcategory:z.union([z.string(),z.number()]).optional(), maxPrice:z.number().int().min(0).optional(), limit:z.number().int().min(1).max(30).default(10)
+  keyword:z.string().min(1), category:z.union([z.string(),z.number()]).optional(), subcategory:z.union([z.string(),z.number()]).optional(), maxPrice:z.number().int().min(0).optional(), limit:z.union([z.literal(10),z.literal(28),z.literal(30)]).default(10)
 }, async function({keyword,category,subcategory,maxPrice,limit}) {
   try {
     const params = new URLSearchParams({Keyword:keyword,Limit:String(limit),SortType:"0",SortAggregation:"5"});

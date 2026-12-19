@@ -51,7 +51,12 @@ jobs:
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
-            if ($errors.Count) { throw ($errors | Out-String) }
+            if ($errors.Count) {
+              $details = $errors | ForEach-Object {
+                "{0}:{1}:{2}: {3} [near: {4}]" -f $script, $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message, $_.Extent.Text
+              }
+              throw ($details -join [Environment]::NewLine)
+            }
           }
       - name: Run Windows setup and sync smoke tests
         shell: powershell

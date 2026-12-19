@@ -16,6 +16,7 @@ model/provider credentials.
 Examples:
   .\scripts\setup-harnesses.ps1
   .\scripts\setup-harnesses.ps1 -Harnesses opencode,codex -SkillProfile core
+  .\scripts\setup-harnesses.ps1 -Harnesses codex,claude,gemini -SkillProfile core
   .\scripts\setup-harnesses.ps1 -Harnesses all -DryRun
   .\scripts\setup-harnesses.ps1 -Scope project -ProjectPath C:\work\my-app
   .\scripts\setup-harnesses.ps1 -SkillProfile core
@@ -420,8 +421,7 @@ function Install-UserScope([string[]]$SelectedHarnesses, [string[]]$SkillNames) 
 
     }
 
-
-if ('gemini' -in $SelectedHarnesses) {
+    if ('gemini' -in $SelectedHarnesses) {
         $geminiRoot = Join-Path $env:USERPROFILE '.gemini'
         Write-SafeText (Join-Path $geminiRoot 'GEMINI.md') $rootAgents
         if ('codex' -notin $SelectedHarnesses) {
